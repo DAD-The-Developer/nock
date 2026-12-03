@@ -173,6 +173,8 @@ run('Core.Set("sell", "tags", false); S.PaintTags()')
 check(tag('B1') == "", "Options: tags off hides them")
 run('Core.Set("sell", "tags", true)')
 check(L('B1.nockSellTag._points[1][1]') == "TOPRIGHT", "tag sits top-right, clear of the count (bottom-right) and the junk coin (top-left)")
+check(L('B1.nockSellHolder ~= nil') is True, "the tag lives on a raised child frame, above the slot's IconBorder")
+check(L('B1.nockSellHolder:GetFrameLevel()') > L('B1:GetFrameLevel()'), "the holder is above the bag button (holder %s, button %s)" % (L('B1.nockSellHolder:GetFrameLevel()'), L('B1:GetFrameLevel()')))
 
 # before the first scan: tradeable unpriced items show "?", vendor-only items show V
 run(r'''
@@ -230,13 +232,23 @@ D1, D2, D3, D4 = bagbtn(0, 1), bagbtn(0, 2), bagbtn(0, 3), bagbtn(0, 4)
 ContainerFrame1.Items = { D1, D2, D3, D4 }
 CHAT_LOG = {}; SlashCmdList.NOCK("sell debug")
 ''')
-check("bag buttons found" in L('lines()') and "tags painted" in L('lines()') and "Bag verdicts:" in L('lines()'), "/nock sell debug is one line with counts (%s)" % L('lines()'))
+check("bag buttons found" in L('lines()') and "tags painted" in L('lines()') and "Bag verdicts:" in L('lines()'), "/nock sell debug prints counts (%s)" % L('lines()'))
+check(L('lines()').find("First button:") < L('lines()').find("bag buttons found"), "debug counts come after the button details so the chat frame does not cut them off (%s)" % L('lines()'))
 check("Vendor 2" in L('lines()') and "Keep 2" in L('lines()'), "debug verdict counts include the unpriced bags (%s)" % L('lines()'))
 check("Path:" in L('lines()') and "Visible:" in L('lines()') and "Hidden:" in L('lines()') and "First button:" in L('lines()'), "debug also prints the discovery path, visible frames, and the first button (%s)" % L('lines()'))
 check("GetBagID=yes" in L('lines()') and "bag=0" in L('lines()'), "debug first button mentions GetBagID and bag/slot (%s)" % L('lines()'))
 check("how=GetBagID" in L('lines()'), "debug prints the resolution method (%s)" % L('lines()'))
 check("item=200" in L('lines()') and "item=960" in L('lines()') and "item=100" in L('lines()'), "debug lists the first 3 buttons' itemIDs (%s)" % L('lines()'))
 check("slot=1" in L('lines()') and "slot=2" in L('lines()') and "slot=3" in L('lines()'), "debug lists the first 3 buttons' slots (%s)" % L('lines()'))
+check(L('NockSellDebug and NockSellDebug:IsShown()') is True, "debug also opens a copy window")
+check("bag buttons found" in (L('NockSellDebug._nockText or ""')) and "First button:" in (L('NockSellDebug._nockText or ""')), "the copy window holds the full debug text")
+run(r'''
+if NockSellDebug and NockSellDebug.edit and NockSellDebug.edit.GetScript then
+  local fn = NockSellDebug.edit:GetScript("OnEscapePressed")
+  if fn then fn(NockSellDebug.edit) end
+end
+''')
+check(L('NockSellDebug and NockSellDebug:IsShown()') is False, "Escape closes the debug copy window")
 
 # Hidden bag frames (closed bags) are ignored; shown ones are tagged
 run(r'''
@@ -458,6 +470,26 @@ OK, N = pcall(S.PaintTags)
 check(L('OK') is True, "a forbidden or throwing child does not error during discovery (%s)" % L('tostring(N)'))
 check(L('GOOD.nockSellTag and GOOD.nockSellTag._text or ""') == "AH", "the real bag button is still tagged (%s)" % L('GOOD.nockSellTag and GOOD.nockSellTag._text or ""'))
 check(L('BAD.nockSellTag') is None and L('THROW.nockSellTag') is None, "forbidden and throwing frames are not tagged")
+
+# RowFor looks up by itemID first: a bad hyperlink must not hide Vendor tags
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 }, { 100, 1 } })
+ContainerFrame1, ContainerFrameCombinedBags, ContainerFrameUtil_EnumerateContainerFrames = nil, nil, nil
+local orig = G.Info
+G.Info = function(item)
+  if type(item) == "string" then return nil end
+  return orig(item)
+end
+HF1 = CreateFrame("Frame", "ContainerFrame1", UIParent)
+HF1:Show()
+HB1, HB2 = bagbtn(0, 1), bagbtn(0, 2)
+HF1.Items = { HB1, HB2 }
+S.PaintTags()
+RHY = S.RowFor(0, 1)
+G.Info = orig
+''')
+check(L('RHY and RHY.id') == 200 and L('RHY.verdict') == "AH", "RowFor still finds the item when Info(hyperlink) fails (%s)" % L('RHY and RHY.id'))
+check(L('HB1.nockSellTag and HB1.nockSellTag._text or ""') == "AH" and L('HB2.nockSellTag and HB2.nockSellTag._text or ""') == "V", "Vendor and AH tags still paint when the hyperlink lookup fails")
 
 # ---- slash -----------------------------------------------------------------------------------------------------------------------------------------------
 run('reset(); CHAT_LOG = {}; SlashCmdList.NOCK("sell keep " .. link(200))')

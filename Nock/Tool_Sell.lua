@@ -245,14 +245,26 @@ local function RowFor(bag, slot)
   if not ok or type(ci) ~= "table" or not ci.itemID then
     return nil
   end
-  local info = G and G.Info(ci.hyperlink or ci.itemID)
-  if not info then
-    return nil
+  -- Prefer the numeric id. A hyperlink that GetItemInfo rejects would
+  -- previously make every slot untaggable even when Scan() (which uses
+  -- the id) still produced verdicts.
+  local info = G and (G.Info(ci.itemID) or (ci.hyperlink and G.Info(ci.hyperlink))) or nil
+  if not info and Core.ItemInfo then
+    local name, quality, _, _, _, _, price, classID = Core.ItemInfo(ci.itemID)
+    if name then
+      info = { name = name, quality = quality, price = tonumber(price) or 0, classID = classID, link = ci.hyperlink }
+    end
   end
-  local row = { id = ci.itemID, count = ci.stackCount or 1, quality = info.quality, classID = info.classID, price = info.price,
-    noValue = ci.hasNoValue, locked = ci.isLocked, bound = ci.isBound == true, link = info.link, name = info.name }
+  local row = {
+    id = ci.itemID, count = ci.stackCount or 1,
+    quality = (info and info.quality) or ci.quality or 1,
+    classID = info and info.classID,
+    price = (info and info.price) or 0,
+    noValue = ci.hasNoValue, locked = ci.isLocked, bound = ci.isBound == true,
+    link = (info and info.link) or ci.hyperlink, name = (info and info.name),
+  }
   row.verdict, row.why, row.detail = S.Verdict(row)
-  row.marked = row.detail.marked and row.verdict == "Vendor" or false
+  row.marked = row.detail and row.detail.marked and row.verdict == "Vendor" or false
   return row
 end
 S.RowFor = RowFor
@@ -312,51 +324,6 @@ function S.TagFor(row)
     end
   end
   return TAG[row.verdict]
-end
-
-local function TagOf(btn)
-  local t = btn.nockSellTag
-  if t then
-    return t
-  end
-  if not btn.CreateFontString then
-    return nil
-  end
-  local ok, fs = pcall(btn.CreateFontString, btn, nil, "OVERLAY", nil, 7)
-  if not (ok and fs) then
-    ok, fs = pcall(btn.CreateFontString, btn, nil, "OVERLAY")
-  end
-  if not (ok and fs) then
-    return nil
-  end
-  t = fs
-  local T = _G.NockTheme
-  if T and T.EnsureFont then
-    T.EnsureFont(t, 10, "OUTLINE")
-  elseif t.SetFont then
-    pcall(t.SetFont, t, "Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
-  end
-  t:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -2, -2)
-  btn.nockSellTag = t
-  return t
-end
-
-function S.SetTag(btn, row)
-  local def = Core.Enabled("sell") and Core.Get("sell", "tags") ~= false and S.TagFor(row)
-  if not def then
-    if btn.nockSellTag then
-      btn.nockSellTag:Hide()
-    end
-    return false
-  end
-  local t = TagOf(btn)
-  if not t then
-    return false
-  end
-  t:SetText(def[1])
-  t:SetTextColor(def[2], def[3], def[4], 1)
-  t:Show()
-  return true
 end
 
 -- Bag id for a container item button. Forever's modern buttons have
@@ -447,6 +414,124 @@ local function Field(o, name)
   end
 end
 
+-- Combined-bag IconBorder is an OVERLAY texture over the whole slot, so a
+-- FontString parented to the button is drawn underneath and never seen.
+-- A child frame with a higher frame level sits above those regions.
+local function RaiseHolder(btn, holder)
+  if not holder or Forbidden(holder) then
+    return
+  end
+  local lvl = Num(Call(btn, "GetFrameLevel")) or 0
+  pcall(function()
+    holder:SetFrameLevel(lvl + 8)
+    holder:Show()
+  end)
+end
+
+local function HideTag(btn)
+  if not btn then
+    return
+  end
+  if btn.nockSellTag then
+    pcall(function()
+      btn.nockSellTag:Hide()
+    end)
+  end
+  if btn.nockSellHolder then
+    pcall(function()
+      btn.nockSellHolder:Hide()
+    end)
+  end
+end
+
+local function TagOf(btn)
+  if not btn or Forbidden(btn) then
+    return nil
+  end
+  local t = btn.nockSellTag
+  if t and not Forbidden(t) then
+    RaiseHolder(btn, btn.nockSellHolder)
+    return t
+  end
+  local holder = btn.nockSellHolder
+  if not holder or Forbidden(holder) then
+    local ok, f = pcall(CreateFrame, "Frame", nil, btn)
+    if not (ok and f) then
+      return nil
+    end
+    holder = f
+    pcall(function()
+      if holder.SetParent then
+        holder:SetParent(btn)
+      end
+      holder:SetAllPoints(btn)
+      if holder.EnableMouse then
+        holder:EnableMouse(false)
+      end
+    end)
+    btn.nockSellHolder = holder
+  end
+  RaiseHolder(btn, holder)
+  if not holder.CreateFontString then
+    return nil
+  end
+  local ok, fs = pcall(holder.CreateFontString, holder, nil, "OVERLAY", "NumberFontNormalSmall", 7)
+  if not (ok and fs) then
+    ok, fs = pcall(holder.CreateFontString, holder, nil, "OVERLAY")
+  end
+  if not (ok and fs) then
+    return nil
+  end
+  -- Forever errors on SetText when no font is set.
+  local T = _G.NockTheme
+  if T and T.EnsureFont then
+    T.EnsureFont(fs, 10, "OUTLINE")
+  end
+  if fs.SetFont then
+    local path = (T and T.DefaultFontPath and T.DefaultFontPath()) or "Fonts\\FRIZQT__.TTF"
+    pcall(fs.SetFont, fs, path, 10, "OUTLINE")
+  end
+  pcall(function()
+    if fs.SetDrawLayer then
+      fs:SetDrawLayer("OVERLAY", 7)
+    end
+    fs:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -2, -2)
+    if fs.SetJustifyH then
+      fs:SetJustifyH("RIGHT")
+    end
+    if fs.SetJustifyV then
+      fs:SetJustifyV("TOP")
+    end
+  end)
+  btn.nockSellTag = fs
+  return fs
+end
+
+function S.SetTag(btn, row)
+  if not btn or Forbidden(btn) then
+    return false
+  end
+  local def = Core.Enabled("sell") and Core.Get("sell", "tags") ~= false and S.TagFor(row)
+  if not def then
+    HideTag(btn)
+    return false
+  end
+  local t = TagOf(btn)
+  if not t then
+    return false
+  end
+  local ok = pcall(function()
+    t:SetText(def[1])
+    t:SetTextColor(def[2], def[3], def[4], 1)
+    t:Show()
+  end)
+  RaiseHolder(btn, btn.nockSellHolder)
+  if not ok then
+    HideTag(btn)
+    return false
+  end
+  return true
+end
 local function FrameName(f)
   local n = Call(f, "GetName")
   if type(n) == "string" and n ~= "" then
@@ -875,17 +960,44 @@ end
 function S.PaintTags()
   S.HookBags()
   if not Core.Enabled("sell") then
+    S.lastPaint = { n = 0, skips = {} }
     return 0
   end
-  local n = 0
+  local n, skips = 0, {}
   for _, e in ipairs(S.BagButtons()) do
-    if S.SetTag(e.btn, RowFor(e.bag, e.slot)) then
+    local row
+    pcall(function()
+      row = RowFor(e.bag, e.slot)
+    end)
+    local ok, painted = pcall(S.SetTag, e.btn, row)
+    if ok and painted then
       n = n + 1
+    else
+      local item = "none"
+      if C_Container and C_Container.GetContainerItemInfo then
+        local cok, ci = pcall(C_Container.GetContainerItemInfo, e.bag, e.slot)
+        if cok and type(ci) == "table" and ci.itemID then
+          item = tostring(ci.itemID)
+        end
+      end
+      if item ~= "none" and #skips < 3 then
+        local why = "fontstring failed"
+        if not (Core.Enabled("sell") and Core.Get("sell", "tags") ~= false) then
+          why = "tags off"
+        elseif not row then
+          why = "no item info"
+        elseif not S.TagFor(row) then
+          why = (row.verdict or "?") .. "/" .. (row.why or "hidden")
+        elseif not ok then
+          why = "paint error"
+        end
+        skips[#skips + 1] = string.format("bag=%s slot=%s item=%s %s", tostring(e.bag), tostring(e.slot), item, why)
+      end
     end
   end
+  S.lastPaint = { n = n, skips = skips }
   return n
 end
-
 local function PathText(paths)
   if not paths or #paths == 0 then
     return "none"
@@ -949,8 +1061,9 @@ local function FirstButtonText(buttons)
   return table.concat(parts, "; ")
 end
 
--- One line for /nock sell debug: counts, how buttons were found, and the first three.
-function S.DebugLine()
+-- Two chat lines: details first, counts last, so the chat frame does not
+-- cut off the numbers. A small copy window also holds the full text.
+function S.DebugLines()
   local painted = S.PaintTags() or 0
   local info = S.lastDiscover or {}
   local buttons = info.buttons or S.BagButtons()
@@ -981,11 +1094,163 @@ function S.DebugLine()
     end
   end
   local vis, hid = FrameListText(info.frames)
-  return string.format(
-    "Sell tags: %d bag buttons found, %d tags painted (AH %d, V %d, K %d, ? %d). Bag verdicts: AH %d, Vendor %d, Keep %d. Path: %s. Visible: %s. Hidden: %s. First button: %s.",
-    #buttons, painted, ah, v, k, q, sah, sv, sk, PathText(info.paths), vis, hid, FirstButtonText(buttons))
+  local line1 = string.format(
+    "Sell tags: Path: %s. Visible: %s. Hidden: %s. First button: %s.",
+    PathText(info.paths), vis, hid, FirstButtonText(buttons))
+  local skips = S.lastPaint and S.lastPaint.skips
+  if skips and #skips > 0 then
+    line1 = line1 .. " Untagged: " .. table.concat(skips, "; ") .. "."
+  end
+  local line2 = string.format(
+    "Sell tags: %d bag buttons found, %d tags painted (AH %d, V %d, K %d, ? %d). Bag verdicts: AH %d, Vendor %d, Keep %d.",
+    #buttons, painted, ah, v, k, q, sah, sv, sk)
+  return line1, line2
 end
 
+function S.DebugLine()
+  local a, b = S.DebugLines()
+  return a .. " " .. b
+end
+
+local function FontOn(fs, size)
+  local T = _G.NockTheme
+  if T and T.EnsureFont then
+    T.EnsureFont(fs, size or 12, "OUTLINE")
+  elseif fs and fs.SetFont then
+    pcall(fs.SetFont, fs, (T and T.DefaultFontPath and T.DefaultFontPath()) or "Fonts\\FRIZQT__.TTF", size or 12, "OUTLINE")
+  end
+end
+
+function S.EnsureDebugCopy()
+  local f = S.debugCopy
+  if f then
+    return f
+  end
+  local ok, frame = pcall(CreateFrame, "Frame", "NockSellDebug", UIParent)
+  if not (ok and frame) then
+    return nil
+  end
+  f = frame
+  pcall(function()
+    f:SetSize(560, 210)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    if f.SetToplevel then
+      f:SetToplevel(true)
+    end
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:Hide()
+  end)
+  local bg = f.CreateTexture and f:CreateTexture(nil, "BACKGROUND")
+  if bg then
+    pcall(function()
+      bg:SetAllPoints()
+      if bg.SetColorTexture then
+        bg:SetColorTexture(0.05, 0.06, 0.07, 0.94)
+      end
+    end)
+  end
+  local title = f.CreateFontString and f:CreateFontString(nil, "OVERLAY")
+  if title then
+    FontOn(title, 12)
+    pcall(function()
+      title:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -8)
+      title:SetText("Sell debug  —  Ctrl+C to copy")
+    end)
+  end
+  local close = CreateFrame("Button", nil, f)
+  if close then
+    pcall(function()
+      close:SetSize(54, 20)
+      close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -6)
+      local ct = close:CreateFontString(nil, "OVERLAY")
+      FontOn(ct, 12)
+      if ct then
+        ct:SetPoint("CENTER")
+        ct:SetText("Close")
+        close.text = ct
+      end
+      close:SetScript("OnClick", function()
+        f:Hide()
+      end)
+    end)
+  end
+  local edit = CreateFrame("EditBox", nil, f)
+  if not edit then
+    return nil
+  end
+  pcall(function()
+    edit:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
+    edit:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 12)
+    if edit.SetMultiLine then
+      edit:SetMultiLine(true)
+    end
+    if edit.SetAutoFocus then
+      edit:SetAutoFocus(true)
+    end
+    if edit.SetJustifyH then
+      edit:SetJustifyH("LEFT")
+    end
+    if edit.SetJustifyV then
+      edit:SetJustifyV("TOP")
+    end
+    FontOn(edit, 12)
+    if edit.SetTextColor then
+      edit:SetTextColor(0.9, 0.9, 0.88, 1)
+    end
+    if edit.SetMaxLetters then
+      edit:SetMaxLetters(0)
+    end
+    edit:SetScript("OnEscapePressed", function()
+      f:Hide()
+    end)
+    edit:SetScript("OnTextChanged", function(self, user)
+      local want = f._nockText
+      if user and want and self.GetText and self:GetText() ~= want then
+        self:SetText(want)
+        if self.HighlightText then
+          self:HighlightText()
+        end
+      end
+    end)
+  end)
+  f.edit = edit
+  S.debugCopy = f
+  return f
+end
+
+function S.OpenDebugCopy(text)
+  local f = S.EnsureDebugCopy()
+  if not f then
+    return
+  end
+  f._nockText = text or ""
+  local edit = f.edit
+  pcall(function()
+    f:Show()
+    f:Raise()
+    if edit then
+      edit:SetText(f._nockText)
+      if edit.HighlightText then
+        edit:HighlightText()
+      end
+      if edit.SetFocus then
+        edit:SetFocus()
+      end
+    end
+  end)
+end
+
+function S.ShowDebug()
+  local a, b = S.DebugLines()
+  Core.Say(a)
+  Core.Say(b)
+  S.OpenDebugCopy(a .. "\n" .. b)
+end
 local pendingLate
 
 -- Paint now, and again shortly after Blizzard finishes creating pooled slots.
@@ -1012,14 +1277,10 @@ local function HookOneFrame(frame)
   end
   hookedFrames[frame] = true
   if hooksecurefunc then
-    if HasMethod(frame, "UpdateItems") then
-      pcall(hooksecurefunc, frame, "UpdateItems", PaintSoon)
-    end
-    if HasMethod(frame, "Update") then
-      pcall(hooksecurefunc, frame, "Update", PaintSoon)
-    end
-    if HasMethod(frame, "UpdateItemSlots") then
-      pcall(hooksecurefunc, frame, "UpdateItemSlots", PaintSoon)
+    for _, method in ipairs({ "UpdateItems", "Update", "UpdateItemSlots", "UpdateItemLayout", "RefreshItems" }) do
+      if HasMethod(frame, method) then
+        pcall(hooksecurefunc, frame, method, PaintSoon)
+      end
     end
   end
   if not Forbidden(frame) then
@@ -1296,7 +1557,7 @@ function S:Slash(rest)
     S.SoonTags()
     return Core.Say("Sell advisor " .. word .. ": " .. (v and "on" or "off"))
   elseif word == "debug" then
-    return Core.Say(S.DebugLine())
+    return S.ShowDebug()
   end
   for _, l in ipairs(S.StatusLines()) do
     Core.Say(l)
