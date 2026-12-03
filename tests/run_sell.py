@@ -160,6 +160,7 @@ check(L('TT.added[1]') == "Sell: vendor | vendor price", "cloak: vendor")
 run(r'''function bagbtn(bag, slot) local b = CreateFrame("Button", nil, UIParent); b.GetBagID = function() return bag end; b.GetID = function() return slot end; return b end
 B1, B2, B3, B4 = bagbtn(0, 1), bagbtn(0, 2), bagbtn(0, 3), bagbtn(0, 4)
 ContainerFrame1 = CreateFrame("Frame", nil, UIParent)
+ContainerFrame1:Show()
 ContainerFrame1.Items = { B1, B2, B3, B4 }
 S.PaintTags()''')
 tag = lambda b: L('%s.nockSellTag and %s.nockSellTag._shown and %s.nockSellTag._text or ""' % (b, b, b))
@@ -178,6 +179,7 @@ run(r'''
 reset(); setbags({ { 200, 20 }, { 960, 1 }, { 100, 1 }, { 600, 3 } })
 B1, B2, B3, B4 = bagbtn(0, 1), bagbtn(0, 2), bagbtn(0, 3), bagbtn(0, 4)
 ContainerFrame1 = CreateFrame("Frame", "ContainerFrame1", UIParent)
+ContainerFrame1:Show()
 ContainerFrame1.Items = { B1, B2, B3, B4 }
 S.PaintTags()
 ''')
@@ -189,6 +191,7 @@ reset(); price(200, 60); setbags({ { 200, 20 }, { 960, 1 } })
 ContainerFrame1, ContainerFrameCombinedBags = nil, nil
 local f = CreateFrame("Frame", "ContainerFrame2", UIParent)
 f._id = 0
+f:Show()
 CF2B1 = CreateFrame("Button", "ContainerFrame2Item1", f)
 CF2B2 = CreateFrame("Button", "ContainerFrame2Item2", f)
 CF2B1._id, CF2B2._id = 1, 2
@@ -222,6 +225,7 @@ check(tag2('CF2B1') == "AH", "hooking ContainerFrame_Update paints tags right aw
 run(r'''
 reset(); setbags({ { 200, 20 }, { 960, 1 }, { 100, 1 }, { 600, 3 } })
 ContainerFrame1 = CreateFrame("Frame", "ContainerFrame1", UIParent)
+ContainerFrame1:Show()
 D1, D2, D3, D4 = bagbtn(0, 1), bagbtn(0, 2), bagbtn(0, 3), bagbtn(0, 4)
 ContainerFrame1.Items = { D1, D2, D3, D4 }
 CHAT_LOG = {}; SlashCmdList.NOCK("sell debug")
@@ -230,8 +234,11 @@ check("bag buttons found" in L('lines()') and "tags painted" in L('lines()') and
 check("Vendor 2" in L('lines()') and "Keep 2" in L('lines()'), "debug verdict counts include the unpriced bags (%s)" % L('lines()'))
 check("Path:" in L('lines()') and "Visible:" in L('lines()') and "Hidden:" in L('lines()') and "First button:" in L('lines()'), "debug also prints the discovery path, visible frames, and the first button (%s)" % L('lines()'))
 check("GetBagID=yes" in L('lines()') and "bag=0" in L('lines()'), "debug first button mentions GetBagID and bag/slot (%s)" % L('lines()'))
+check("how=GetBagID" in L('lines()'), "debug prints the resolution method (%s)" % L('lines()'))
+check("item=200" in L('lines()') and "item=960" in L('lines()') and "item=100" in L('lines()'), "debug lists the first 3 buttons' itemIDs (%s)" % L('lines()'))
+check("slot=1" in L('lines()') and "slot=2" in L('lines()') and "slot=3" in L('lines()'), "debug lists the first 3 buttons' slots (%s)" % L('lines()'))
 
-# Children of a hidden named bag frame: no Items, no GetBagID
+# Hidden bag frames (closed bags) are ignored; shown ones are tagged
 run(r'''
 reset(); price(200, 60); setbags({ { 200, 20 } })
 ContainerFrame1, ContainerFrame2, ContainerFrameCombinedBags = nil, nil, nil
@@ -247,9 +254,123 @@ CHB.GetObjectType = function() return "ItemButton" end
 ContainerFrame1.GetChildren = function() return CHB end
 S.PaintTags()
 ''')
-check(L('#S.BagButtons()') >= 1, "hidden ContainerFrame1 still finds child ItemButtons (%s)" % L('#S.BagButtons()'))
-check(L('CHB.nockSellTag and CHB.nockSellTag._text or ""') == "AH", "those child ItemButtons get tags even when the bag frame is hidden (%s)" % L('CHB.nockSellTag and CHB.nockSellTag._text or ""'))
+check(L('#S.BagButtons()') == 0, "hidden ContainerFrame1 is ignored while the bag is closed (%s)" % L('#S.BagButtons()'))
+check(L('CHB.nockSellTag and CHB.nockSellTag._shown and CHB.nockSellTag._text or ""') == "", "no tag is painted on a closed bag's buttons")
+run(r'''
+ContainerFrame1:Show()
+S.PaintTags()
+''')
+check(L('#S.BagButtons()') >= 1, "opening ContainerFrame1 finds child ItemButtons (%s)" % L('#S.BagButtons()'))
+check(L('CHB.nockSellTag and CHB.nockSellTag._text or ""') == "AH", "those child ItemButtons get tags when the bag is shown (%s)" % L('CHB.nockSellTag and CHB.nockSellTag._text or ""'))
 check("children" in "".join([L('S.lastDiscover.paths[%d] or ""' % i) for i in range(1,5)]), "path records the child walk")
+
+# Forever pooled buttons: GetSlotAndBagID (slot, bag), bagID field, GetItemLocation
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 }, { 960, 1 } })
+ContainerFrame1, ContainerFrame2, ContainerFrameCombinedBags, ContainerFrameContainer = nil, nil, nil, nil
+ContainerFrameUtil_EnumerateContainerFrames = nil
+PF = CreateFrame("Frame", "ContainerFrame1", UIParent)
+PF._id = 0
+PF:Show()
+SB = CreateFrame("Button", nil, PF)
+SB._id = 0
+SB._parent = PF
+SB.GetBagID = nil
+SB.GetObjectType = function() return "ItemButton" end
+function SB:GetSlotAndBagID() return 1, 0 end
+PF.GetChildren = function() return SB end
+S.PaintTags()
+B, SL, HOW = S.Resolve(SB, PF)
+''')
+check(L('#S.BagButtons()') == 1 and L('B') == 0 and L('SL') == 1 and L('HOW') == "GetSlotAndBagID", "GetSlotAndBagID resolves bag/slot when GetID is 0 (%s %s %s)" % (L('B'), L('SL'), L('HOW')))
+check(L('SB.nockSellTag and SB.nockSellTag._text or ""') == "AH", "GetSlotAndBagID button is tagged")
+
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 } })
+ContainerFrame1, ContainerFrameUtil_EnumerateContainerFrames = nil, nil
+PF = CreateFrame("Frame", "ContainerFrame1", UIParent)
+PF._id = 99
+PF:Show()
+IDB = CreateFrame("Button", nil, PF)
+IDB._id = 1
+IDB._parent = PF
+IDB.GetBagID = nil
+IDB.bagID = 0
+IDB.GetObjectType = function() return "ItemButton" end
+PF.Items = { IDB }
+S.PaintTags()
+B, SL, HOW = S.Resolve(IDB, PF)
+''')
+check(L('B') == 0 and L('SL') == 1 and L('HOW') == "bagID", "btn.bagID is used when the parent GetID is not a bag (%s %s %s)" % (L('B'), L('SL'), L('HOW')))
+check(L('IDB.nockSellTag and IDB.nockSellTag._text or ""') == "AH", "bagID field button is tagged")
+
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 } })
+ContainerFrame1, ContainerFrameUtil_EnumerateContainerFrames = nil, nil
+CFB = CreateFrame("Frame", "ContainerFrameCombinedBags", UIParent)
+CFB._id = 0
+CFB:Show()
+LB = CreateFrame("Button", nil, CFB)
+LB._id = 0
+LB._parent = CFB
+LB.GetBagID = nil
+LB.GetObjectType = function() return "ItemButton" end
+LB.itemLocation = { bagID = 0, slotIndex = 1, GetBagAndSlot = function() return 0, 1 end }
+function LB:GetItemLocation() return self.itemLocation end
+CFB.Items = { LB }
+S.PaintTags()
+B, SL, HOW = S.Resolve(LB, CFB)
+''')
+check(L('B') == 0 and L('SL') == 1 and L('HOW') == "GetItemLocation", "combined bags use GetItemLocation when parent GetID is not a bag (%s %s %s)" % (L('B'), L('SL'), L('HOW')))
+check(L('LB.nockSellTag and LB.nockSellTag._text or ""') == "AH", "GetItemLocation button is tagged")
+
+# slot 0 buttons are ignored even on a shown bag
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 } })
+ContainerFrame1, ContainerFrameCombinedBags, ContainerFrameUtil_EnumerateContainerFrames = nil, nil, nil
+ZF = CreateFrame("Frame", "ContainerFrame1", UIParent)
+ZF._id = 0
+ZF:Show()
+Z0 = CreateFrame("Button", nil, ZF)
+Z0._id = 0
+Z0._parent = ZF
+Z0.GetBagID = function() return 0 end
+Z0.GetObjectType = function() return "ItemButton" end
+Z1 = bagbtn(0, 1)
+Z1._parent = ZF
+ZF.Items = { Z0, Z1 }
+S.PaintTags()
+''')
+check(L('#S.BagButtons()') == 1, "a shown bag ignores the slot-0 pooled button (%s)" % L('#S.BagButtons()'))
+check(L('Z1.nockSellTag and Z1.nockSellTag._text or ""') == "AH" and L('Z0.nockSellTag') is None, "only the real slot is tagged")
+
+# Ben's closed-bag case: ContainerFrameContainer is shown, bag frames are hidden, buttons are bag 0 / slot 0
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 } })
+ContainerFrame1, ContainerFrame2, ContainerFrameCombinedBags, ContainerFrameUtil_EnumerateContainerFrames = nil, nil, nil, nil
+BOX = CreateFrame("Frame", "ContainerFrameContainer", UIParent)
+BOX:Show()
+HF = CreateFrame("Frame", "ContainerFrame1", BOX)
+HF._id = 0
+HF._shown = false
+HF._parent = BOX
+H0 = CreateFrame("Button", nil, HF)
+H0._id = 0
+H0._parent = HF
+H0.GetBagID = nil
+H0.GetObjectType = function() return "Button" end
+HF.GetChildren = function() return H0 end
+BOX.GetChildren = function() return HF end
+ContainerFrameContainer = BOX
+S.PaintTags()
+''')
+check(L('#S.BagButtons()') == 0, "closed bags under a visible ContainerFrameContainer yield no buttons (%s)" % L('#S.BagButtons()'))
+
+# HookScript OnShow is registered on bag frames
+run(r'''
+S.HookBags()
+''')
+check(L('ContainerFrame1._hooks and ContainerFrame1._hooks.OnShow and #ContainerFrame1._hooks.OnShow > 0') is True, "bag frames get an OnShow hook to repaint tags")
 
 # ContainerFrameUtil_EnumerateContainerFrames (Forever)
 run(r'''
@@ -274,9 +395,11 @@ reset(); price(200, 60); setbags({ { 200, 20 } })
 ContainerFrameUtil_EnumerateContainerFrames = nil
 CF = CreateFrame("Frame", nil, UIParent)
 CF._id = 0
+CF:Show()
 CB = bagbtn(0, 1)
 CF.Items = { CB }
 ContainerFrameContainer = CreateFrame("Frame", "ContainerFrameContainer", UIParent)
+ContainerFrameContainer:Show()
 ContainerFrameContainer.ContainerFrames = { CF }
 S.PaintTags()
 ''')
@@ -315,6 +438,7 @@ ContainerFrameUtil_EnumerateContainerFrames = nil
 ContainerFrame2, ContainerFrameCombinedBags, ContainerFrameContainer = nil, nil, nil
 ContainerFrame1 = CreateFrame("Frame", "ContainerFrame1", UIParent)
 ContainerFrame1._id = 0
+ContainerFrame1:Show()
 BAD = CreateFrame("Button", "CommunitiesAddDialog", ContainerFrame1)
 function BAD:IsForbidden() return true end
 function BAD:GetParent() error("Attempt to access forbidden object from code tainted by an AddOn - Usage: local parent = self:GetParent()") end

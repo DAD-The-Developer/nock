@@ -403,60 +403,48 @@ end
 -- Mixin methods are copied onto the frame. Do not read missing Capitalized
 -- keys; the test stub returns a noop function for those.
 local function HasMethod(f, name)
-  if type(f) ~= "table" or type(name) ~= "string" then
+  if f == nil or type(name) ~= "string" then
     return false
   end
-  local v = rawget(f, name)
-  if type(v) == "function" then
-    return true
-  end
-  local mt = getmetatable(f)
-  local idx = mt and mt.__index
-  if type(idx) == "table" then
-    v = rawget(idx, name)
-    if v == nil then
-      v = idx[name]
+  local ty = type(f)
+  if ty == "table" then
+    local v = rawget(f, name)
+    if type(v) == "function" then
+      return true
     end
-    return type(v) == "function"
+    local mt = getmetatable(f)
+    local idx = mt and mt.__index
+    if type(idx) == "table" then
+      v = rawget(idx, name)
+      if v == nil then
+        v = idx[name]
+      end
+      return type(v) == "function"
+    end
+    -- Do not call f[name] on tables: the test stub returns a noop for any
+    -- Capitalized key, which would make every method look real.
+    return false
+  end
+  -- Live WoW frames are userdata; methods live on a C __index.
+  if ty == "userdata" then
+    local ok, fn = pcall(function()
+      return f[name]
+    end)
+    return ok and type(fn) == "function"
   end
   return false
 end
 
-function S.BagOf(btn, frame)
-  if not btn or Forbidden(btn) then
+local function Field(o, name)
+  if o == nil then
     return nil
   end
-  if type(btn.bagID) == "number" then
-    return btn.bagID
+  local ok, v = pcall(function()
+    return o[name]
+  end)
+  if ok then
+    return v
   end
-  local bag = Num(Call(btn, "GetAttribute", "bagid"))
-  if bag then
-    return bag
-  end
-  bag = Num(Call(btn, "GetBagID"))
-  if bag then
-    return bag
-  end
-  local parent = Call(btn, "GetParent")
-  if parent and parent ~= btn and not Forbidden(parent) then
-    local id = Num(Call(parent, "GetBagID")) or Num(Call(parent, "GetID"))
-    if id then
-      return id
-    end
-  end
-  if frame and frame ~= btn and not Forbidden(frame) then
-    local id = Num(Call(frame, "GetBagID")) or Num(Call(frame, "GetID"))
-    if id then
-      return id
-    end
-  end
-end
-
-function S.SlotOf(btn)
-  if not btn or Forbidden(btn) then
-    return nil
-  end
-  return Num(Call(btn, "GetID"))
 end
 
 local function FrameName(f)
@@ -514,6 +502,175 @@ local function IsBagFrame(f)
   return false
 end
 
+-- The always-shown box that holds bag windows. Its GetID is not a bag id,
+-- and it being visible does not mean a bag is open.
+local function IsContainerBox(f)
+  return FrameName(f) == "ContainerFrameContainer"
+end
+
+local function IsRealBagFrame(f)
+  return f and not Forbidden(f) and not IsContainerBox(f) and IsBagFrame(f)
+end
+
+local function ValidBag(n)
+  n = Num(n)
+  if n and n >= -4 and n <= 16 then
+    return n
+  end
+end
+
+-- Slots are 1-based. Pooled Forever buttons sit at slot 0 when unused.
+local function ValidSlot(n)
+  n = Num(n)
+  if n and n >= 1 and n <= 128 then
+    return n
+  end
+end
+
+local function LocationBagSlot(loc)
+  if not loc or type(loc) ~= "table" and type(loc) ~= "userdata" then
+    return nil, nil
+  end
+  if type(loc) == "userdata" or type(loc) == "table" then
+    local bag, slot = Call(loc, "GetBagAndSlot")
+    if ValidBag(bag) and ValidSlot(slot) then
+      return ValidBag(bag), ValidSlot(slot)
+    end
+    bag = ValidBag(Field(loc, "bagID") or Field(loc, "bag"))
+    slot = ValidSlot(Field(loc, "slotIndex") or Field(loc, "slot"))
+    if bag and slot then
+      return bag, slot
+    end
+  end
+end
+
+-- bag, slot, how. Never treats slot 0 as a real slot, and never uses
+-- ContainerFrameContainer's id as a bag. Tries the Forever pooled-button
+-- APIs first so a stub GetBagID() of 0 does not hide the real location.
+function S.Resolve(btn, frame)
+  if not btn or Forbidden(btn) then
+    return nil, nil, nil
+  end
+
+  local function take(bag, slot, how)
+    bag, slot = ValidBag(bag), ValidSlot(slot)
+    if bag and slot then
+      return bag, slot, how
+    end
+  end
+
+  do
+    local slot, bag = Call(btn, "GetSlotAndBagID")
+    local a, b, h = take(bag, slot, "GetSlotAndBagID")
+    if a then
+      return a, b, h
+    end
+  end
+
+  do
+    local loc = Call(btn, "GetItemLocation") or Field(btn, "itemLocation")
+    local bag, slot = LocationBagSlot(loc)
+    local a, b, h = take(bag, slot, "GetItemLocation")
+    if a then
+      return a, b, h
+    end
+  end
+
+  do
+    local bag = Field(btn, "bagID")
+    if type(bag) ~= "number" then
+      bag = Num(Call(btn, "GetAttribute", "bagid")) or Num(Call(btn, "GetAttribute", "bagID"))
+    end
+    local slot = ValidSlot(Call(btn, "GetID"))
+      or ValidSlot(Field(btn, "slot"))
+      or ValidSlot(Field(btn, "slotIndex"))
+      or ValidSlot(Call(btn, "GetAttribute", "slot"))
+    local a, b, h = take(bag, slot, "bagID")
+    if a then
+      return a, b, h
+    end
+  end
+
+  do
+    local a, b, h = take(Call(btn, "GetBagID"), Call(btn, "GetID"), "GetBagID")
+    if a then
+      return a, b, h
+    end
+  end
+
+  local function BagFromFrame(f)
+    if not f or Forbidden(f) or IsContainerBox(f) then
+      return nil
+    end
+    local bag = ValidBag(Call(f, "GetBagID")) or ValidBag(Field(f, "bagID"))
+    if bag then
+      return bag
+    end
+    local n = FrameName(f)
+    if n and n:find("CombinedBags", 1, true) then
+      return nil
+    end
+    if IsBagFrame(f) or (n and n:find("ContainerFrame", 1, true)) then
+      return ValidBag(Call(f, "GetID"))
+    end
+  end
+
+  local slot = ValidSlot(Call(btn, "GetID"))
+    or ValidSlot(Field(btn, "slot"))
+    or ValidSlot(Field(btn, "slotIndex"))
+  local p, n = Call(btn, "GetParent"), 0
+  while p and p ~= btn and not Forbidden(p) and n < 8 do
+    local a, b, h = take(BagFromFrame(p), slot, "parent:GetID")
+    if a then
+      return a, b, h
+    end
+    local nxt = Call(p, "GetParent")
+    if not nxt or nxt == p then
+      break
+    end
+    p, n = nxt, n + 1
+  end
+  if frame and frame ~= btn then
+    local a, b, h = take(BagFromFrame(frame), slot, "parent:GetID")
+    if a then
+      return a, b, h
+    end
+  end
+end
+
+function S.BagOf(btn, frame)
+  local bag = S.Resolve(btn, frame)
+  return bag
+end
+
+function S.SlotOf(btn, frame)
+  local _, slot = S.Resolve(btn, frame)
+  return slot
+end
+
+-- A button counts only when its bag window is shown. ContainerFrameContainer
+-- stays visible with the bags closed, so it does not count.
+local function ContainerShown(btn, frame)
+  if frame and IsRealBagFrame(frame) then
+    return IsShown(frame)
+  end
+  local f, n = btn, 0
+  while f and n < 8 do
+    if IsRealBagFrame(f) then
+      return IsShown(f)
+    end
+    local parent = Call(f, "GetParent")
+    if not parent or parent == f then
+      break
+    end
+    f, n = parent, n + 1
+  end
+  if frame and not IsContainerBox(frame) and IsShown(frame) then
+    return true
+  end
+  return false
+end
+
 -- A bag-slot button, not the bag window itself.
 local function IsItemButton(btn)
   if not btn or Forbidden(btn) then
@@ -537,9 +694,15 @@ local function IsItemButton(btn)
     return true
   end
   if typ == "Button" or typ == nil then
-    local slot = S.SlotOf(btn)
+    if HasMethod(btn, "GetSlotAndBagID") or HasMethod(btn, "GetItemLocation") or type(Field(btn, "bagID")) == "number" then
+      return true
+    end
+    if ValidSlot(S.SlotOf(btn, Call(btn, "GetParent"))) then
+      return true
+    end
     local parent = Call(btn, "GetParent")
     local bag = parent and parent ~= btn and not Forbidden(parent) and (Num(Call(parent, "GetBagID")) or Num(Call(parent, "GetID")))
+    local slot = ValidSlot(Call(btn, "GetID"))
     if slot and bag and bag >= 0 and bag <= 4 then
       return true
     end
@@ -558,10 +721,13 @@ local function AddButton(out, seen, used, btn, frame, path)
   if not btn or seen[btn] or Forbidden(btn) or not IsItemButton(btn) then
     return
   end
-  local bag, slot = S.BagOf(btn, frame), S.SlotOf(btn)
+  if not ContainerShown(btn, frame) then
+    return
+  end
+  local bag, slot, how = S.Resolve(btn, frame)
   if bag ~= nil and slot ~= nil then
     seen[btn] = true
-    out[#out + 1] = { btn = btn, bag = bag, slot = slot, path = path }
+    out[#out + 1] = { btn = btn, bag = bag, slot = slot, path = path, how = how }
     AddPath(used, path)
   end
 end
@@ -604,6 +770,11 @@ end
 
 local function WalkButtons(frame, out, seen, used, walked, depth)
   if not frame or walked[frame] or Forbidden(frame) or (depth or 0) > 8 then
+    return
+  end
+  -- Closed bag windows still have pooled buttons; do not walk them.
+  if IsRealBagFrame(frame) and not IsShown(frame) then
+    walked[frame] = true
     return
   end
   walked[frame] = true
@@ -741,8 +912,21 @@ local function FrameListText(frames)
          (#hid > 0 and table.concat(hid, ", ") or "none")
 end
 
-local function FirstButtonText(buttons)
-  local e = buttons and buttons[1]
+local function ItemIdOf(e)
+  if not e or e.bag == nil or e.slot == nil then
+    return "none"
+  end
+  if not (C_Container and C_Container.GetContainerItemInfo) then
+    return "none"
+  end
+  local ok, ci = pcall(C_Container.GetContainerItemInfo, e.bag, e.slot)
+  if ok and type(ci) == "table" and ci.itemID then
+    return tostring(ci.itemID)
+  end
+  return "none"
+end
+
+local function ButtonText(e)
   if not e then
     return "none"
   end
@@ -750,10 +934,22 @@ local function FirstButtonText(buttons)
   local name = FrameName(b) or "(unnamed)"
   local typ = ObjectType(b) or "unknown"
   local has = HasMethod(b, "GetBagID") and "yes" or "no"
-  return string.format("%s %s GetBagID=%s bag=%s slot=%s", name, typ, has, tostring(e.bag), tostring(e.slot))
+  return string.format("%s %s GetBagID=%s how=%s bag=%s slot=%s item=%s",
+    name, typ, has, e.how or "?", tostring(e.bag), tostring(e.slot), ItemIdOf(e))
 end
 
--- One line for /nock sell debug: counts, how buttons were found, and the first button.
+local function FirstButtonText(buttons)
+  if not buttons or #buttons == 0 then
+    return "none"
+  end
+  local parts = {}
+  for i = 1, math.min(3, #buttons) do
+    parts[#parts + 1] = ButtonText(buttons[i])
+  end
+  return table.concat(parts, "; ")
+end
+
+-- One line for /nock sell debug: counts, how buttons were found, and the first three.
 function S.DebugLine()
   local painted = S.PaintTags() or 0
   local info = S.lastDiscover or {}
@@ -843,6 +1039,7 @@ local function HookGlobals()
   end
   for _, name in ipairs({
     "ContainerFrame_Update", "ContainerFrame_UpdateAll", "ContainerFrame_GenerateFrame",
+    "ContainerFrame_OnShow", "ContainerFrameItemButton_Update", "ContainerFrame_UpdateItem",
     "OpenAllBags", "ToggleAllBags", "OpenBackpack", "ToggleBackpack", "ToggleBag",
     "OpenBag", "CloseBag", "CloseAllBags",
   }) do
