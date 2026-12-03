@@ -1,0 +1,302 @@
+{
+  "version": "3.14.0",
+  "statuses": {
+    "Approved": "Ships in the addon",
+    "Needs Cleanup": "Wanted but artwork needs fixing before it ships",
+    "Excluded": "Does not ship"
+  },
+  "assets": [
+    {
+      "source": "art/holo/01_main_hud_frame.png",
+      "texture": null,
+      "status": "Excluded",
+      "reason": "No feature uses it yet; master kept for later"
+    },
+    {
+      "source": "art/holo/02_small_info_panel.png",
+      "texture": "Nock/Media/Holo/panel_small.tga",
+      "status": "Approved",
+      "used_by": "Fight forecast panel"
+    },
+    {
+      "source": "art/holo/03_tall_side_panel.png",
+      "texture": "Nock/Media/Holo/panel_tall.tga",
+      "status": "Approved",
+      "used_by": "Zone intel brief panel"
+    },
+    {
+      "source": "art/holo/04_panel_corner_top_left.png",
+      "texture": null,
+      "status": "Excluded",
+      "reason": "No feature uses it yet; master kept for later"
+    },
+    {
+      "source": "art/holo/05_thin_divider.png",
+      "texture": "Nock/Media/Holo/divider.tga",
+      "status": "Approved",
+      "used_by": "Panel dividers"
+    },
+    {
+      "source": "art/holo/06_threat_radar_disc.png",
+      "texture": "Nock/Media/Holo/radar_disc.tga",
+      "status": "Approved",
+      "used_by": "Threat radar"
+    },
+    {
+      "source": "art/holo/07_radar_sweep_60deg.png",
+      "texture": "Nock/Media/Holo/radar_sweep.tga",
+      "status": "Approved",
+      "used_by": "Threat radar sweep"
+    },
+    {
+      "source": "art/holo/8a_radar_blip_hostile.png",
+      "texture": "Nock/Media/Holo/blip_hostile.tga",
+      "status": "Approved",
+      "used_by": "Radar hostile blip"
+    },
+    {
+      "source": "art/holo/8b_radar_blip_neutral.png",
+      "texture": "Nock/Media/Holo/blip_neutral.tga",
+      "status": "Approved",
+      "used_by": "Radar neutral blip"
+    },
+    {
+      "source": "art/holo/8c_radar_blip_pet.png",
+      "texture": "Nock/Media/Holo/blip_pet.tga",
+      "status": "Approved",
+      "used_by": "Radar pet blip"
+    },
+    {
+      "source": "art/holo/8d_radar_blip_rare.png",
+      "texture": "Nock/Media/Holo/blip_rare.tga",
+      "status": "Approved",
+      "used_by": "Radar rare blip"
+    },
+    {
+      "source": "art/holo/09_target_lock_reticle.png",
+      "texture": "Nock/Media/Holo/reticle.tga",
+      "status": "Approved",
+      "used_by": "Radar target lock"
+    },
+    {
+      "source": "art/holo/10_kite_range_ring.png",
+      "texture": null,
+      "status": "Excluded",
+      "reason": "No feature uses it yet; master kept for later"
+    },
+    {
+      "source": "art/holo/11_bar_fill_white_recolorable.png",
+      "texture": "Nock/Media/Holo/bar_fill.tga",
+      "status": "Approved",
+      "used_by": "All holo bars (tinted)"
+    },
+    {
+      "source": "art/holo/12_bar_background.png",
+      "texture": "Nock/Media/Holo/bar_bg.tga",
+      "status": "Approved",
+      "used_by": "All holo bars"
+    },
+    {
+      "source": "art/holo/13_bar_spark.png",
+      "texture": "Nock/Media/Holo/bar_spark.tga",
+      "status": "Approved",
+      "used_by": "Bar tips"
+    },
+    {
+      "source": "art/holo/14_swing_timer_marker.png",
+      "texture": "Nock/Media/Holo/swing_marker.tga",
+      "status": "Approved",
+      "used_by": "Auto Shot coach"
+    },
+    {
+      "source": "art/holo/15_threat_warning_icon.png",
+      "texture": "Nock/Media/Holo/icon_threat.tga",
+      "status": "Approved",
+      "used_by": "Threat warning"
+    },
+    {
+      "source": "art/holo/16_fight_forecast_icon.png",
+      "texture": "Nock/Media/Holo/icon_forecast.tga",
+      "status": "Approved",
+      "used_by": "Fight forecast"
+    },
+    {
+      "source": "art/holo/17_zone_intel_icon.png",
+      "texture": "Nock/Media/Holo/icon_zone.tga",
+      "status": "Approved",
+      "used_by": "Zone intel"
+    },
+    {
+      "source": "art/holo/18_rare_beast_icon.png",
+      "texture": "Nock/Media/Holo/icon_rare.tga",
+      "status": "Approved",
+      "used_by": "Rare log toasts"
+    },
+    {
+      "source": "art/holo/19_hostile_player_icon.png",
+      "texture": "Nock/Media/Holo/icon_hostile.tga",
+      "status": "Approved",
+      "used_by": "Hostile player warnings"
+    },
+    {
+      "source": "art/holo/20_boat_timer_icon.png",
+      "texture": "Nock/Media/Holo/icon_boat.tga",
+      "status": "Approved",
+      "used_by": "Boat timer"
+    },
+    {
+      "source": "art/holo/21_zeppelin_timer_icon.png",
+      "texture": "Nock/Media/Holo/icon_zeppelin.tga",
+      "status": "Approved",
+      "used_by": "Zeppelin timer"
+    },
+    {
+      "source": "art/holo/22_pet_happiness_icon.png",
+      "texture": null,
+      "status": "Excluded",
+      "reason": "No feature uses it yet; master kept for later"
+    },
+    {
+      "source": "art/holo/23_mission_objective_icon.png",
+      "texture": "Nock/Media/Holo/icon_mission.tga",
+      "status": "Approved",
+      "used_by": "Zone intel objectives"
+    },
+    {
+      "source": "art/holo/24_ready_to_hunt_icon.png",
+      "texture": "Nock/Media/Holo/icon_ready.tga",
+      "status": "Approved",
+      "used_by": "Boot-up Ready to hunt"
+    },
+    {
+      "source": "art/holo/25_nock_emblem.png",
+      "texture": "Nock/Media/Holo/emblem.tga",
+      "status": "Approved",
+      "used_by": "Boot-up emblem"
+    },
+    {
+      "source": "art/holo/26_boot_up_ring_12_segments.png",
+      "texture": "Nock/Media/Holo/boot_ring.tga",
+      "status": "Approved",
+      "used_by": "Boot-up ring"
+    },
+    {
+      "source": "art/holo/27_alert_banner.png",
+      "texture": "Nock/Media/Holo/banner_alert.tga",
+      "status": "Approved",
+      "used_by": "Holo alerts"
+    },
+    {
+      "source": "art/holo/28_danger_banner.png",
+      "texture": "Nock/Media/Holo/banner_danger.tga",
+      "status": "Approved",
+      "used_by": "Critical holo alerts"
+    },
+    {
+      "source": "art/holo/29_glow_pulse_radial.png",
+      "texture": "Nock/Media/Holo/glow.tga",
+      "status": "Approved",
+      "used_by": "Boot-up and highlight glow"
+    },
+    {
+      "source": "art/holo/30_boat_dock_pin.png",
+      "texture": "Nock/Media/Holo/pin_boat.tga",
+      "status": "Approved",
+      "used_by": "Dock map pins"
+    },
+    {
+      "source": "art/holo/31_zeppelin_tower_pin.png",
+      "texture": "Nock/Media/Holo/pin_zeppelin.tga",
+      "status": "Approved",
+      "used_by": "Zeppelin tower map pins"
+    },
+    {
+      "source": "art/holo/32_rare_spawn_pin.png",
+      "texture": "Nock/Media/Holo/pin_rare.tga",
+      "status": "Approved",
+      "used_by": "Rare map pins"
+    },
+    {
+      "source": "art/holo/33_danger_zone_pin.png",
+      "texture": "Nock/Media/Holo/pin_danger.tga",
+      "status": "Approved",
+      "used_by": "Death-spot map pins"
+    },
+    {
+      "source": "art/holo/extra/icon_stopwatch.png",
+      "texture": "Nock/Media/Holo/icon_stopwatch.tga",
+      "status": "Approved",
+      "used_by": "Auto Shot coach",
+      "note": "Supplemental pack; edges checked on dark and light backgrounds"
+    },
+    {
+      "source": "art/holo/extra/ring_docked.png",
+      "texture": "Nock/Media/Holo/ring_docked.tga",
+      "status": "Approved",
+      "used_by": "Boat docked state",
+      "note": "Supplemental pack; edges checked on dark and light backgrounds"
+    },
+    {
+      "source": "art/holo/extra/ring_empty.png",
+      "texture": "Nock/Media/Holo/ring_empty.tga",
+      "status": "Approved",
+      "used_by": "Boat countdown",
+      "note": "Supplemental pack; edges checked on dark and light backgrounds"
+    },
+    {
+      "source": "art/holo/extra/ring_half.png",
+      "texture": "Nock/Media/Holo/ring_half.tga",
+      "status": "Approved",
+      "used_by": "Boat countdown",
+      "note": "Supplemental pack; edges checked on dark and light backgrounds"
+    },
+    {
+      "source": "art/holo/extra/ring_quarter.png",
+      "texture": "Nock/Media/Holo/ring_quarter.tga",
+      "status": "Approved",
+      "used_by": "Boat countdown",
+      "note": "Supplemental pack; edges checked on dark and light backgrounds"
+    },
+    {
+      "source": "art/holo/extra/ring_soon.png",
+      "texture": "Nock/Media/Holo/ring_soon.tga",
+      "status": "Approved",
+      "used_by": "Boat arriving state",
+      "note": "Supplemental pack; edges checked on dark and light backgrounds"
+    },
+    {
+      "source": "art/holo/extra/ring_three.png",
+      "texture": "Nock/Media/Holo/ring_three.tga",
+      "status": "Approved",
+      "used_by": "Boat countdown",
+      "note": "Supplemental pack; edges checked on dark and light backgrounds"
+    },
+    {
+      "source": "art/holo/extra/warn_amber.png",
+      "texture": "Nock/Media/Holo/warn_amber.tga",
+      "status": "Approved",
+      "used_by": "Forecast Close / boot with notes",
+      "note": "Supplemental pack; edges checked on dark and light backgrounds"
+    },
+    {
+      "source": "art/holo/extra/warn_green.png",
+      "texture": "Nock/Media/Holo/warn_green.tga",
+      "status": "Approved",
+      "used_by": "Forecast Winning / boot OK",
+      "note": "Supplemental pack; edges checked on dark and light backgrounds"
+    },
+    {
+      "source": "art/holo/extra/warn_red.png",
+      "texture": "Nock/Media/Holo/warn_red.tga",
+      "status": "Approved",
+      "used_by": "Forecast Losing",
+      "note": "Supplemental pack; edges checked on dark and light backgrounds"
+    },
+    {
+      "source": "ChatGPT Supplemental_98 (remaining 88 items, not in repo)",
+      "texture": null,
+      "status": "Excluded",
+      "reason": "Not wired up in 3.14.0. Edge artifacts possible (atlas crops, pale atlas alpha rebuilt); must be checked and moved to Needs Cleanup or Approved before use"
+    }
+  ]
+}

@@ -67,7 +67,14 @@ def main():
         assert im.mode == "RGBA", f"{src.name} has no alpha channel"
         write_tga(im, OUT / (src.stem + ".tga"))
         done += 1
-    print(f"wrote {done} textures to {OUT}")
+    # Ship gate: every texture in Media/Holo must be marked Approved in art/holo/ASSET_MANIFEST.json.
+    import json
+    manifest = json.loads((SRC / "ASSET_MANIFEST.json").read_text())
+    approved = {Path(a["texture"]).name for a in manifest["assets"] if a["status"] == "Approved" and a.get("texture")}
+    shipped = {t.name for t in OUT.glob("*.tga")}
+    bad = sorted(shipped - approved)
+    assert not bad, "not Approved in ASSET_MANIFEST.json: " + ", ".join(bad)
+    print(f"wrote {done} textures to {OUT}; all {len(shipped)} are Approved in the manifest")
 
 
 if __name__ == "__main__":
