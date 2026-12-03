@@ -395,7 +395,8 @@ Sell advisor (/nock sell): bag tooltips and AH / V / K tags on bag slots. AH
   Vendor-marked" button sells only items whose verdict is Vendor, on your
   click, each slot checked again before it is sold. Greys show a V tag; items
   that need an auction price and do not have one yet show a dim ?. /nock sell
-  debug prints how many bag buttons and tags Nock can see.
+  debug prints how many bag buttons and tags Nock can see, which path found
+  them, the visible bag frames, and the first button.
 
 Gold while levelling (new in 3.13.0)
 ------------------------------------

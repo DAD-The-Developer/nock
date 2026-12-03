@@ -228,6 +228,89 @@ CHAT_LOG = {}; SlashCmdList.NOCK("sell debug")
 ''')
 check("bag buttons found" in L('lines()') and "tags painted" in L('lines()') and "Bag verdicts:" in L('lines()'), "/nock sell debug is one line with counts (%s)" % L('lines()'))
 check("Vendor 2" in L('lines()') and "Keep 2" in L('lines()'), "debug verdict counts include the unpriced bags (%s)" % L('lines()'))
+check("Path:" in L('lines()') and "Visible:" in L('lines()') and "Hidden:" in L('lines()') and "First button:" in L('lines()'), "debug also prints the discovery path, visible frames, and the first button (%s)" % L('lines()'))
+check("GetBagID=yes" in L('lines()') and "bag=0" in L('lines()'), "debug first button mentions GetBagID and bag/slot (%s)" % L('lines()'))
+
+# Children of an unnamed, hidden bag frame: no Items, no GetBagID, no ContainerFrame name
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 } })
+ContainerFrame1, ContainerFrame2, ContainerFrameCombinedBags = nil, nil, nil
+ContainerFrame2Item1, ContainerFrame2Item2 = nil, nil
+ContainerFrameUtil_EnumerateContainerFrames = nil
+local holder = CreateFrame("Frame", nil, UIParent)
+holder._id = 0
+holder._shown = false
+CHB = CreateFrame("Button", nil, holder)
+CHB._id = 1
+CHB._parent = holder
+CHB.GetObjectType = function() return "ItemButton" end
+holder.GetChildren = function() return CHB end
+_UIParentGetChildren = UIParent.GetChildren
+UIParent.GetChildren = function() return holder end
+S.PaintTags()
+''')
+check(L('#S.BagButtons()') >= 1, "unnamed hidden frames are found by walking UIParent children (%s)" % L('#S.BagButtons()'))
+check(tag2('CHB') == "AH" or L('CHB.nockSellTag and CHB.nockSellTag._shown and CHB.nockSellTag._text or ""') == "AH", "those child ItemButtons get tags even when the bag frame is hidden (%s)" % L('CHB.nockSellTag and CHB.nockSellTag._text or ""'))
+check("uiparent" in (L('S.lastDiscover.paths[1]') or "") or "children" in "".join([L('S.lastDiscover.paths[%d] or ""' % i) for i in range(1,5)]), "path records the child walk")
+
+# ContainerFrameUtil_EnumerateContainerFrames (Forever)
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 } })
+ContainerFrame1, ContainerFrame2, ContainerFrameCombinedBags = nil, nil, nil
+ContainerFrame2Item1, ContainerFrame2Item2 = nil, nil
+UIParent.GetChildren = function() end
+UF = CreateFrame("Frame", nil, UIParent)
+UF._id = 0
+UF._shown = true
+UB = bagbtn(0, 1)
+UF.Items = { UB }
+function ContainerFrameUtil_EnumerateContainerFrames()
+  return ipairs({ UF })
+end
+S.PaintTags()
+''')
+check(L('#S.BagButtons()') >= 1 and L('UB.nockSellTag and UB.nockSellTag._text or ""') == "AH", "ContainerFrameUtil_EnumerateContainerFrames is used (%s buttons)" % L('#S.BagButtons()'))
+
+# ContainerFrameContainer.ContainerFrames
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 } })
+ContainerFrameUtil_EnumerateContainerFrames = nil
+UIParent.GetChildren = function() end
+CF = CreateFrame("Frame", nil, UIParent)
+CF._id = 0
+CB = bagbtn(0, 1)
+CF.Items = { CB }
+ContainerFrameContainer = CreateFrame("Frame", "ContainerFrameContainer", UIParent)
+ContainerFrameContainer.ContainerFrames = { CF }
+S.PaintTags()
+''')
+check(L('CB.nockSellTag and CB.nockSellTag._text or ""') == "AH", "buttons on ContainerFrameContainer.ContainerFrames are found")
+
+# ContainerFrame_GenerateFrame and OpenBag hook paint immediately and again at 0.2s
+run(r'''
+function hooksecurefunc(a, b, c)
+  if type(a) == "string" then
+    local orig = _G[a] or function() end
+    _G[a] = function(...) orig(...); b(...) end
+  else
+    local orig = a[b] or function() end
+    a[b] = function(self, ...) orig(self, ...); c(self, ...) end
+  end
+end
+function ContainerFrame_GenerateFrame(frame, size, id)
+  frame._shown = true
+end
+function OpenBag(id) end
+S.HookBags()
+CB.nockSellTag = nil
+ContainerFrame_GenerateFrame(CF, 16, 0)
+''')
+check(L('CB.nockSellTag and CB.nockSellTag._text or ""') == "AH", "ContainerFrame_GenerateFrame hook paints immediately (%s)" % L('CB.nockSellTag and CB.nockSellTag._text or ""'))
+run('CB.nockSellTag = nil; OpenBag(0)')
+check(L('CB.nockSellTag and CB.nockSellTag._text or ""') == "AH", "OpenBag hook paints immediately")
+run('CB.nockSellTag = nil; RunTimers(0.25)')
+check(L('CB.nockSellTag and CB.nockSellTag._text or ""') == "AH", "a second paint runs 0.2s later")
+run('UIParent.GetChildren = _UIParentGetChildren or function() end')
 
 # ---- slash -----------------------------------------------------------------------------------------------------------------------------------------------
 run('reset(); CHAT_LOG = {}; SlashCmdList.NOCK("sell keep " .. link(200))')
