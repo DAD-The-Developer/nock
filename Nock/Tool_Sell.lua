@@ -370,6 +370,36 @@ local function Num(v)
   end
 end
 
+local function Forbidden(f)
+  if f == nil then
+    return true
+  end
+  local ok, yes = pcall(function()
+    return f.IsForbidden and f:IsForbidden()
+  end)
+  if not ok then
+    return true
+  end
+  return yes and true or false
+end
+
+-- Never call a widget method without pcall; forbidden frames throw on GetParent etc.
+local function Call(f, method, ...)
+  if not f or Forbidden(f) then
+    return nil
+  end
+  local okGet, fn = pcall(function()
+    return f[method]
+  end)
+  if not okGet or type(fn) ~= "function" then
+    return nil
+  end
+  local ok, a, b, c, d, e = pcall(fn, f, ...)
+  if ok then
+    return a, b, c, d, e
+  end
+end
+
 -- Mixin methods are copied onto the frame. Do not read missing Capitalized
 -- keys; the test stub returns a noop function for those.
 local function HasMethod(f, name)
@@ -393,113 +423,62 @@ local function HasMethod(f, name)
 end
 
 function S.BagOf(btn, frame)
-  if not btn then
+  if not btn or Forbidden(btn) then
     return nil
   end
   if type(btn.bagID) == "number" then
     return btn.bagID
   end
-  if type(btn.GetAttribute) == "function" then
-    local ok, bag = pcall(btn.GetAttribute, btn, "bagid")
-    if ok then
-      bag = Num(bag)
-      if bag then
-        return bag
-      end
+  local bag = Num(Call(btn, "GetAttribute", "bagid"))
+  if bag then
+    return bag
+  end
+  bag = Num(Call(btn, "GetBagID"))
+  if bag then
+    return bag
+  end
+  local parent = Call(btn, "GetParent")
+  if parent and parent ~= btn and not Forbidden(parent) then
+    local id = Num(Call(parent, "GetBagID")) or Num(Call(parent, "GetID"))
+    if id then
+      return id
     end
   end
-  if type(btn.GetBagID) == "function" then
-    local ok, bag = pcall(btn.GetBagID, btn)
-    if ok then
-      bag = Num(bag)
-      if bag then
-        return bag
-      end
-    end
-  end
-  local parent = btn.GetParent and btn:GetParent()
-  if parent and parent ~= btn then
-    if type(parent.GetBagID) == "function" then
-      local ok, id = pcall(parent.GetBagID, parent)
-      if ok then
-        id = Num(id)
-        if id then
-          return id
-        end
-      end
-    end
-    if type(parent.GetID) == "function" then
-      local ok, id = pcall(parent.GetID, parent)
-      if ok then
-        id = Num(id)
-        if id then
-          return id
-        end
-      end
-    end
-  end
-  if frame and frame ~= btn then
-    if type(frame.GetBagID) == "function" then
-      local ok, id = pcall(frame.GetBagID, frame)
-      if ok then
-        id = Num(id)
-        if id then
-          return id
-        end
-      end
-    end
-    if type(frame.GetID) == "function" then
-      local ok, id = pcall(frame.GetID, frame)
-      if ok then
-        id = Num(id)
-        if id then
-          return id
-        end
-      end
+  if frame and frame ~= btn and not Forbidden(frame) then
+    local id = Num(Call(frame, "GetBagID")) or Num(Call(frame, "GetID"))
+    if id then
+      return id
     end
   end
 end
 
 function S.SlotOf(btn)
-  if not (btn and type(btn.GetID) == "function") then
+  if not btn or Forbidden(btn) then
     return nil
   end
-  local ok, id = pcall(btn.GetID, btn)
-  if ok then
-    return Num(id)
-  end
+  return Num(Call(btn, "GetID"))
 end
 
 local function FrameName(f)
-  if not (f and f.GetName) then
-    return nil
-  end
-  local ok, n = pcall(f.GetName, f)
-  if ok and type(n) == "string" and n ~= "" then
+  local n = Call(f, "GetName")
+  if type(n) == "string" and n ~= "" then
     return n
   end
 end
 
 local function ObjectType(f)
-  if not (f and f.GetObjectType) then
-    return nil
-  end
-  local ok, t = pcall(f.GetObjectType, f)
-  if ok and type(t) == "string" then
+  local t = Call(f, "GetObjectType")
+  if type(t) == "string" then
     return t
   end
 end
 
 local function IsShown(f)
-  if not (f and f.IsShown) then
-    return false
-  end
-  local ok, shown = pcall(f.IsShown, f)
-  return ok and shown and true or false
+  return Call(f, "IsShown") and true or false
 end
 
 local function ChildrenOf(f)
-  if not (f and f.GetChildren) then
+  if not f or Forbidden(f) then
     return {}
   end
   local ok, list = pcall(function()
@@ -512,13 +491,17 @@ local function ChildrenOf(f)
 end
 
 local function IsBagFrame(f)
-  if not f then
+  if not f or Forbidden(f) then
     return false
   end
   if HasMethod(f, "EnumerateValidItems") or HasMethod(f, "EnumerateItems") then
     return true
   end
-  if type(rawget(f, "Items")) == "table" or type(rawget(f, "items")) == "table" then
+  local items
+  pcall(function()
+    items = rawget(f, "Items") or rawget(f, "items")
+  end)
+  if type(items) == "table" then
     return true
   end
   if HasMethod(f, "UpdateItems") or HasMethod(f, "UpdateItemSlots") then
@@ -533,7 +516,7 @@ end
 
 -- A bag-slot button, not the bag window itself.
 local function IsItemButton(btn)
-  if not btn then
+  if not btn or Forbidden(btn) then
     return false
   end
   if HasMethod(btn, "EnumerateValidItems") or HasMethod(btn, "UpdateItemSlots") then
@@ -555,14 +538,8 @@ local function IsItemButton(btn)
   end
   if typ == "Button" or typ == nil then
     local slot = S.SlotOf(btn)
-    local parent = btn.GetParent and btn:GetParent()
-    local bag
-    if parent and parent ~= btn and type(parent.GetID) == "function" then
-      local ok, id = pcall(parent.GetID, parent)
-      if ok then
-        bag = Num(id)
-      end
-    end
+    local parent = Call(btn, "GetParent")
+    local bag = parent and parent ~= btn and not Forbidden(parent) and (Num(Call(parent, "GetBagID")) or Num(Call(parent, "GetID")))
     if slot and bag and bag >= 0 and bag <= 4 then
       return true
     end
@@ -578,7 +555,7 @@ local function AddPath(used, path)
 end
 
 local function AddButton(out, seen, used, btn, frame, path)
-  if not btn or seen[btn] or not IsItemButton(btn) then
+  if not btn or seen[btn] or Forbidden(btn) or not IsItemButton(btn) then
     return
   end
   local bag, slot = S.BagOf(btn, frame), S.SlotOf(btn)
@@ -590,7 +567,7 @@ local function AddButton(out, seen, used, btn, frame, path)
 end
 
 local function EnumerateOnto(frame, out, seen, used)
-  if not frame then
+  if not frame or Forbidden(frame) then
     return
   end
   if HasMethod(frame, "EnumerateValidItems") then
@@ -614,7 +591,10 @@ local function EnumerateOnto(frame, out, seen, used)
       end
     end)
   end
-  local list = frame.Items or frame.items
+  local list
+  pcall(function()
+    list = rawget(frame, "Items") or rawget(frame, "items")
+  end)
   if type(list) == "table" then
     for _, b in ipairs(list) do
       AddButton(out, seen, used, b, frame, "items")
@@ -623,14 +603,17 @@ local function EnumerateOnto(frame, out, seen, used)
 end
 
 local function WalkButtons(frame, out, seen, used, walked, depth)
-  if not frame or walked[frame] or (depth or 0) > 8 then
+  if not frame or walked[frame] or Forbidden(frame) or (depth or 0) > 8 then
     return
   end
   walked[frame] = true
   EnumerateOnto(frame, out, seen, used)
   local name = FrameName(frame)
   if name then
-    local n = tonumber(frame.size) or 36
+    local n = 36
+    pcall(function()
+      n = tonumber(frame.size) or 36
+    end)
     if name:find("Combined", 1, true) then
       n = math.max(n, 144)
     end
@@ -639,7 +622,9 @@ local function WalkButtons(frame, out, seen, used, walked, depth)
     end
   end
   for _, child in ipairs(ChildrenOf(frame)) do
-    if IsItemButton(child) then
+    if Forbidden(child) then
+      -- skip protected frames
+    elseif IsItemButton(child) then
       AddButton(out, seen, used, child, frame, "children")
     elseif IsBagFrame(child) or (depth or 0) < 6 then
       WalkButtons(child, out, seen, used, walked, (depth or 0) + 1)
@@ -658,11 +643,13 @@ local function CallEnumerator(fn, add)
   end)
 end
 
--- Every default bag window we can reach, without depending on one name.
+-- Default bag windows only. Never walk UIParent: its children include
+-- protected frames (CommunitiesAddDialog and others) that error when
+-- an addon calls GetParent / GetID.
 function S.CollectBagFrames()
   local frames, seen, origins = {}, {}, {}
   local function add(f, path)
-    if not f or seen[f] then
+    if not f or seen[f] or Forbidden(f) then
       return
     end
     seen[f] = true
@@ -674,11 +661,14 @@ function S.CollectBagFrames()
   CallEnumerator(_G.ContainerFrameUtil_EnumerateBagFrames, add)
 
   local box = _G.ContainerFrameContainer
-  if box then
+  if box and not Forbidden(box) then
     add(box, "container")
-    local list = box.ContainerFrames
+    local list
+    pcall(function()
+      list = box.ContainerFrames
+    end)
     if type(list) == "table" then
-      for i, f in pairs(list) do
+      for _, f in pairs(list) do
         add(f, "container")
       end
     end
@@ -689,54 +679,20 @@ function S.CollectBagFrames()
     add(_G["ContainerFrame" .. i], "named")
   end
 
-  local loose = {}
-  local parent = _G.UIParent
-  if parent then
-    local function consider(f, depth)
-      if not f or (depth or 0) > 2 then
-        return
-      end
-      if IsBagFrame(f) then
-        add(f, "uiparent")
-      elseif IsItemButton(f) then
-        loose[#loose + 1] = f
-      else
-        for _, child in ipairs(ChildrenOf(f)) do
-          consider(child, (depth or 0) + 1)
-        end
-      end
-    end
-    for _, child in ipairs(ChildrenOf(parent)) do
-      consider(child, 0)
-    end
-  end
-
-  return frames, origins, loose
+  return frames, origins
 end
 
 function S.BagButtons()
   local out, seen, used, walked = {}, {}, {}, {}
-  local frames, origins, loose = S.CollectBagFrames()
-  for _, btn in ipairs(loose or {}) do
-    AddButton(out, seen, used, btn, btn.GetParent and btn:GetParent(), "uiparent")
-  end
+  local frames, origins = S.CollectBagFrames()
   for _, frame in ipairs(frames) do
     WalkButtons(frame, out, seen, used, walked, 0)
-    if origins[frame] and used[origins[frame]] then
-      -- origin already recorded if its buttons were added via that path
-    elseif origins[frame] and #out > 0 then
-      -- keep frame origin as a hint in debug even when buttons came another way
-    end
-    AddPath(used, origins[frame])
   end
-  -- Named leftovers that were never parented under a collected frame.
   for i = 1, 13 do
     for j = 1, 36 do
       AddButton(out, seen, used, _G["ContainerFrame" .. i .. "Item" .. j], _G["ContainerFrame" .. i], "named")
     end
   end
-  -- Don't count frame origins as discovery paths unless they actually
-  -- produced a button. Rebuild `used` from the buttons.
   local paths = {}
   for _, e in ipairs(out) do
     AddPath(paths, e.path)
@@ -772,11 +728,13 @@ local function FrameListText(frames)
   end
   local vis, hid = {}, {}
   for _, f in ipairs(frames) do
-    local n = FrameName(f) or ObjectType(f) or "(unnamed)"
-    if IsShown(f) then
-      vis[#vis + 1] = n
-    else
-      hid[#hid + 1] = n
+    if not Forbidden(f) then
+      local n = FrameName(f) or ObjectType(f) or "(unnamed)"
+      if IsShown(f) then
+        vis[#vis + 1] = n
+      else
+        hid[#hid + 1] = n
+      end
     end
   end
   return (#vis > 0 and table.concat(vis, ", ") or "none"),
@@ -853,7 +811,7 @@ S.SoonTags = PaintSoon
 local hookedNames, hookedFrames = {}, {}
 
 local function HookOneFrame(frame)
-  if not frame or hookedFrames[frame] then
+  if not frame or hookedFrames[frame] or Forbidden(frame) then
     return
   end
   hookedFrames[frame] = true
@@ -868,29 +826,40 @@ local function HookOneFrame(frame)
       pcall(hooksecurefunc, frame, "UpdateItemSlots", PaintSoon)
     end
   end
-  if frame.HookScript then
-    pcall(frame.HookScript, frame, "OnShow", PaintSoon)
+  if not Forbidden(frame) then
+    pcall(function()
+      if frame.HookScript then
+        frame:HookScript("OnShow", PaintSoon)
+      end
+    end)
+  end
+end
+
+-- hooksecurefunc only; never replace a Blizzard function. Safe at load
+-- because it does not walk frames.
+local function HookGlobals()
+  if not hooksecurefunc then
+    return
+  end
+  for _, name in ipairs({
+    "ContainerFrame_Update", "ContainerFrame_UpdateAll", "ContainerFrame_GenerateFrame",
+    "OpenAllBags", "ToggleAllBags", "OpenBackpack", "ToggleBackpack", "ToggleBag",
+    "OpenBag", "CloseBag", "CloseAllBags",
+  }) do
+    if not hookedNames[name] and type(_G[name]) == "function" then
+      hookedNames[name] = true
+      pcall(hooksecurefunc, name, function(frame)
+        if type(frame) == "table" then
+          HookOneFrame(frame)
+        end
+        PaintSoon()
+      end)
+    end
   end
 end
 
 function S.HookBags()
-  if hooksecurefunc then
-    for _, name in ipairs({
-      "ContainerFrame_Update", "ContainerFrame_UpdateAll", "ContainerFrame_GenerateFrame",
-      "OpenAllBags", "ToggleAllBags", "OpenBackpack", "ToggleBackpack", "ToggleBag",
-      "OpenBag", "CloseBag", "CloseAllBags",
-    }) do
-      if not hookedNames[name] and type(_G[name]) == "function" then
-        hookedNames[name] = true
-        pcall(hooksecurefunc, name, function(frame)
-          if type(frame) == "table" then
-            HookOneFrame(frame)
-          end
-          PaintSoon()
-        end)
-      end
-    end
-  end
+  HookGlobals()
   local frames = S.CollectBagFrames()
   for _, frame in ipairs(frames) do
     HookOneFrame(frame)
@@ -910,7 +879,7 @@ Core.On("PLAYER_ENTERING_WORLD", "sell", function()
   PaintSoon()
 end)
 Core.On("AUCTION_HOUSE_CLOSED", "sell", PaintSoon)
-S.HookBags()
+HookGlobals()
 
 -- Merchant button ----------------------------------------------------------------------------------------
 

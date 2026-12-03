@@ -231,34 +231,31 @@ check("Vendor 2" in L('lines()') and "Keep 2" in L('lines()'), "debug verdict co
 check("Path:" in L('lines()') and "Visible:" in L('lines()') and "Hidden:" in L('lines()') and "First button:" in L('lines()'), "debug also prints the discovery path, visible frames, and the first button (%s)" % L('lines()'))
 check("GetBagID=yes" in L('lines()') and "bag=0" in L('lines()'), "debug first button mentions GetBagID and bag/slot (%s)" % L('lines()'))
 
-# Children of an unnamed, hidden bag frame: no Items, no GetBagID, no ContainerFrame name
+# Children of a hidden named bag frame: no Items, no GetBagID
 run(r'''
 reset(); price(200, 60); setbags({ { 200, 20 } })
 ContainerFrame1, ContainerFrame2, ContainerFrameCombinedBags = nil, nil, nil
 ContainerFrame2Item1, ContainerFrame2Item2 = nil, nil
 ContainerFrameUtil_EnumerateContainerFrames = nil
-local holder = CreateFrame("Frame", nil, UIParent)
-holder._id = 0
-holder._shown = false
-CHB = CreateFrame("Button", nil, holder)
+ContainerFrame1 = CreateFrame("Frame", "ContainerFrame1", UIParent)
+ContainerFrame1._id = 0
+ContainerFrame1._shown = false
+CHB = CreateFrame("Button", nil, ContainerFrame1)
 CHB._id = 1
-CHB._parent = holder
+CHB._parent = ContainerFrame1
 CHB.GetObjectType = function() return "ItemButton" end
-holder.GetChildren = function() return CHB end
-_UIParentGetChildren = UIParent.GetChildren
-UIParent.GetChildren = function() return holder end
+ContainerFrame1.GetChildren = function() return CHB end
 S.PaintTags()
 ''')
-check(L('#S.BagButtons()') >= 1, "unnamed hidden frames are found by walking UIParent children (%s)" % L('#S.BagButtons()'))
-check(tag2('CHB') == "AH" or L('CHB.nockSellTag and CHB.nockSellTag._shown and CHB.nockSellTag._text or ""') == "AH", "those child ItemButtons get tags even when the bag frame is hidden (%s)" % L('CHB.nockSellTag and CHB.nockSellTag._text or ""'))
-check("uiparent" in (L('S.lastDiscover.paths[1]') or "") or "children" in "".join([L('S.lastDiscover.paths[%d] or ""' % i) for i in range(1,5)]), "path records the child walk")
+check(L('#S.BagButtons()') >= 1, "hidden ContainerFrame1 still finds child ItemButtons (%s)" % L('#S.BagButtons()'))
+check(L('CHB.nockSellTag and CHB.nockSellTag._text or ""') == "AH", "those child ItemButtons get tags even when the bag frame is hidden (%s)" % L('CHB.nockSellTag and CHB.nockSellTag._text or ""'))
+check("children" in "".join([L('S.lastDiscover.paths[%d] or ""' % i) for i in range(1,5)]), "path records the child walk")
 
 # ContainerFrameUtil_EnumerateContainerFrames (Forever)
 run(r'''
 reset(); price(200, 60); setbags({ { 200, 20 } })
 ContainerFrame1, ContainerFrame2, ContainerFrameCombinedBags = nil, nil, nil
 ContainerFrame2Item1, ContainerFrame2Item2 = nil, nil
-UIParent.GetChildren = function() end
 UF = CreateFrame("Frame", nil, UIParent)
 UF._id = 0
 UF._shown = true
@@ -275,7 +272,6 @@ check(L('#S.BagButtons()') >= 1 and L('UB.nockSellTag and UB.nockSellTag._text o
 run(r'''
 reset(); price(200, 60); setbags({ { 200, 20 } })
 ContainerFrameUtil_EnumerateContainerFrames = nil
-UIParent.GetChildren = function() end
 CF = CreateFrame("Frame", nil, UIParent)
 CF._id = 0
 CB = bagbtn(0, 1)
@@ -310,7 +306,34 @@ run('CB.nockSellTag = nil; OpenBag(0)')
 check(L('CB.nockSellTag and CB.nockSellTag._text or ""') == "AH", "OpenBag hook paints immediately")
 run('CB.nockSellTag = nil; RunTimers(0.25)')
 check(L('CB.nockSellTag and CB.nockSellTag._text or ""') == "AH", "a second paint runs 0.2s later")
-run('UIParent.GetChildren = _UIParentGetChildren or function() end')
+
+
+# A forbidden or throwing child must not abort discovery or error
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 } })
+ContainerFrameUtil_EnumerateContainerFrames = nil
+ContainerFrame2, ContainerFrameCombinedBags, ContainerFrameContainer = nil, nil, nil
+ContainerFrame1 = CreateFrame("Frame", "ContainerFrame1", UIParent)
+ContainerFrame1._id = 0
+BAD = CreateFrame("Button", "CommunitiesAddDialog", ContainerFrame1)
+function BAD:IsForbidden() return true end
+function BAD:GetParent() error("Attempt to access forbidden object from code tainted by an AddOn - Usage: local parent = self:GetParent()") end
+function BAD:GetID() error("forbidden") end
+function BAD:GetName() error("forbidden") end
+function BAD:GetObjectType() error("forbidden") end
+THROW = CreateFrame("Button", nil, ContainerFrame1)
+function THROW:GetParent() error("bad self") end
+function THROW:GetID() error("bad self") end
+function THROW:GetName() error("bad self") end
+function THROW:GetObjectType() error("bad self") end
+GOOD = bagbtn(0, 1)
+ContainerFrame1.Items = { BAD, THROW, GOOD }
+ContainerFrame1.GetChildren = function() return BAD, THROW, GOOD end
+OK, N = pcall(S.PaintTags)
+''')
+check(L('OK') is True, "a forbidden or throwing child does not error during discovery (%s)" % L('tostring(N)'))
+check(L('GOOD.nockSellTag and GOOD.nockSellTag._text or ""') == "AH", "the real bag button is still tagged (%s)" % L('GOOD.nockSellTag and GOOD.nockSellTag._text or ""'))
+check(L('BAD.nockSellTag') is None and L('THROW.nockSellTag') is None, "forbidden and throwing frames are not tagged")
 
 # ---- slash -----------------------------------------------------------------------------------------------------------------------------------------------
 run('reset(); CHAT_LOG = {}; SlashCmdList.NOCK("sell keep " .. link(200))')
