@@ -22,6 +22,19 @@ If the game says it is out of date, enable "Load out of date AddOns"
 once, then tell me the interface number from /dump select(4, GetBuildInfo()).
 
 
+New in 3.14.0
+The holo HUD, in a new holographic look. Boat and zeppelin timers at every
+dock and tower (press Sync when the ship docks; /nock boat). A threat radar
+of nearby nameplated units with a big warning when a mob leaves your pet for
+you (/nock radar). A fight forecast: time to kill against how long you last,
+with a Feign Death or run warning (/nock forecast). A one-screen brief on
+each new zone (/nock intel). Rares seen and hostile players who were on you
+when you died are logged, with pins and a warning when one is near again
+(/nock rarelog, /nock hostiles). An Auto Shot clipping coach (/nock swing),
+a calm boot-up on login (/nock boot), a session report on logout
+(/nock report) and holo alert banners (/nock holo). Every part has a switch.
+New textures: restart WoW fully once after updating.
+
 New in 3.13.0
 Gold while you level, and rank badges. Every bar and pet tile shows the rank
 it casts (R6), and Nock keeps its slots on your highest rank (/nock ranks).

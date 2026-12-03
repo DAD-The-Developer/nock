@@ -1,20 +1,21 @@
-## Nock 3.13.0 (2026-11-27)
+## Nock 3.14.0 (2026-12-02)
 
-Make gold while you level, and see the rank of every spell on your bars.
+The holo HUD: boat timers, a threat radar, a fight forecast, zone briefs and more, in a new holographic look.
 
 ### New
 
-- Rank badges. Every Nock bar tile and pet bar tile shows the rank it casts (R6) in its bottom-left corner, clear of the key, count and cooldown. Spells without ranks show nothing. /nock ranks on | off, or Options > Rank badges on bar tiles.
-- Always the highest rank. When you log in or learn a new rank, any Nock slot (yours or your pet's) still holding an older rank is upgraded in place, out of combat, and announced: Arcane Shot on bar slot 2 upgraded from Rank 1 to Rank 3. Slots that hold someone else's spell or an item are never touched.
-- Item values. Bag tooltips show the vendor price (each and for the stack) and, with Auctionator installed, the auction price. Items worth more than 1g, any green or better and every recipe say Keep — worth selling. Greys say Nock sells them at the next vendor. /nock gold threshold <gold> changes the 1g.
-- Valuable loot alert. A calm toast when you loot something over the keep value, a green or better, or a recipe or pattern, with what it is worth.
-- Skinning and coin camps on the maps. Groups of skinnable beasts and of mobs that drop coin near your level, from real spawn data. Hover a pin for the spawn count, levels, names and coin per kill.
-- Gold on the dashboard: earned this session, gold per hour, what your bags are worth (vendor, and auction with Auctionator) and a mount fund meter toward 100g for riding and your first mount.
-- Profession tips: a nudge toward Skinning plus Mining or Herbalism when a slot is free, a reminder when Journeyman, Expert or Artisan can be trained, and which leather, ore, herb and cloth stacks are worth holding.
-- Don't waste gold: the best arrows or bullets for your level at any vendor, and at the hunter trainer which new ranks can wait because they are not on your Nock bars. Advice only.
-- /nock gold shows it all. /nock gold value | drops | pins | dash | prof | fund on | off, /nock gold mount <gold> | auto, /nock gold reset. Each part also has a switch in Options > Tools.
+- Boat and zeppelin timers. Stand at a dock or zeppelin tower and a panel lists every ship that calls there. Press Sync when the ship docks and it counts down: Arrives in 2:41, or Docked, leaves in 0:34, with a ring that fills as the ship comes, amber in the last 45 seconds and green while it is docked. Forever does not let addons see ships, so each timer starts unsynced and syncs last for the session. Dock and tower pins on the maps. /nock boat
+- Threat radar. A round radar of nearby units with a nameplate: hostile red, neutral amber, rare white, your pet green, your target locked. When a mob leaves your pet and turns to you, a big red warning, with seconds to contact when Nock can read the distance. /nock radar
+- Fight forecast. In a fight, two bars show the target's health and yours, how long each lasts at the current pace, and a verdict with a green, amber or red badge: Winning, Close, or Losing: Feign Death or run. A red alert if you will not make it. /nock forecast
+- Zone intel. Entering a new zone shows a one-screen brief: its levels on Nock's route, hunter trainer, pet trainer, stable master, ammo and pet food vendors, flight paths, rare beasts to tame and docks. It closes itself after 25 seconds or when a fight starts. /nock intel
+- Rares seen. Every rare you target or see is logged with level, zone, spot and time, with a calm toast and a pin where you saw it. /nock rarelog
+- Hostile player log. When you die, players who were on you are logged. If one shows up near you again, you get a warning with how many times and when. /nock hostiles
+- Auto Shot clipping coach. A slim swing bar while you shoot, with a marker half a second before each shot: stand still and do not start a cast past it. After each shot it says Clipped 0.4 s (Aimed Shot) or Late: you moved, and keeps a session total. /nock swing
+- Holo boot-up. On login a calm two-second start-up checks your ammo, pet, pet food, bag space and repairs, then says Ready to hunt. Click to skip, /nock boot off to turn it off.
+- Session report. When you log out or quit, and with /nock report: time played, XP and XP per hour, kills, gold, deaths, rares seen and Auto Shot time lost. /nock report last shows the one from your last session.
+- Holo look for alerts. Nock alerts use the holographic banner, and critical ones the red danger banner. /nock holo alerts to switch back to the plain toast.
 
 ### Improved
 
-- The junk seller checks each slot again right before selling it, so if your bags shift mid-sale nothing but a grey is ever sold.
+- Every new panel and readout has its own switch in Options > Tools and a /nock word, moves with /nock unlock, and fades in and out gently.
 

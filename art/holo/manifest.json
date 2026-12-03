@@ -1,0 +1,268 @@
+{
+  "project": "Nock HUD",
+  "theme": "Night elf craftsmanship + teal holographic tactical HUD",
+  "generated_utc": "2026-12-03",
+  "count": 36,
+  "format": "PNG RGBA",
+  "files": [
+    {
+      "file": "01_main_hud_frame.png",
+      "size": [
+        512,
+        128
+      ]
+    },
+    {
+      "file": "02_small_info_panel.png",
+      "size": [
+        256,
+        128
+      ]
+    },
+    {
+      "file": "03_tall_side_panel.png",
+      "size": [
+        256,
+        512
+      ]
+    },
+    {
+      "file": "04_panel_corner_top_left.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "05_thin_divider.png",
+      "size": [
+        256,
+        16
+      ]
+    },
+    {
+      "file": "06_threat_radar_disc.png",
+      "size": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "07_radar_sweep_60deg.png",
+      "size": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "8a_radar_blip_hostile.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "8b_radar_blip_neutral.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "8c_radar_blip_pet.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "8d_radar_blip_rare.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "09_target_lock_reticle.png",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "file": "10_kite_range_ring.png",
+      "size": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "11_bar_fill_white_recolorable.png",
+      "size": [
+        256,
+        32
+      ]
+    },
+    {
+      "file": "12_bar_background.png",
+      "size": [
+        256,
+        32
+      ]
+    },
+    {
+      "file": "13_bar_spark.png",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "file": "14_swing_timer_marker.png",
+      "size": [
+        32,
+        64
+      ]
+    },
+    {
+      "file": "15_threat_warning_icon.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "16_fight_forecast_icon.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "17_zone_intel_icon.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "18_rare_beast_icon.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "19_hostile_player_icon.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "20_boat_timer_icon.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "21_zeppelin_timer_icon.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "22_pet_happiness_icon.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "23_mission_objective_icon.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "24_ready_to_hunt_icon.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "25_nock_emblem.png",
+      "size": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "26_boot_up_ring_12_segments.png",
+      "size": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "27_alert_banner.png",
+      "size": [
+        512,
+        64
+      ]
+    },
+    {
+      "file": "28_danger_banner.png",
+      "size": [
+        512,
+        64
+      ]
+    },
+    {
+      "file": "29_glow_pulse_radial.png",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "file": "30_boat_dock_pin.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "31_zeppelin_tower_pin.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "32_rare_spawn_pin.png",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "33_danger_zone_pin.png",
+      "size": [
+        64,
+        64
+      ]
+    }
+  ],
+  "notes": [
+    "All PNGs are RGBA with transparency outside isolated assets. Smoked glass panels intentionally have semi-transparent centers.",
+    "Icon and pin output is 64x64; atlas-derived icon artwork was rendered large and downsized.",
+    "Bar fill #11 is white/light gray for in-game coloring.",
+    "The threat radar sweep #7 has a true 60-degree sector facing upward, with directional fading; ring #26 consists of 12 segments.",
+    "The blips 8a\u20138d are four separate PNG files."
+  ]
+}

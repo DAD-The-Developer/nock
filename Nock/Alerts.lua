@@ -53,6 +53,7 @@ local SOUND_CRIT = 37666 -- SOUNDKIT.UI_RAID_BOSS_WHISPER_WARNING: short and cle
 local SOUND_FALLBACK = 8959
 
 A.CATEGORY_LABELS = {
+  transport = "Boats and zeppelins", radar = "Threat radar", forecast = "Fight forecast", rarelog = "Rares seen", hostiles = "Hostile players",
   pet = "Pet", supplies = "Supplies", aspects = "Aspects", feign = "Feign Death", range = "Range and Wing Clip",
   train = "Trainer", tame = "Taming", pvp = "PvP", vendor = "Vendor", gold = "Gold", route = "Route", tracker = "Tracker", general = "General",
 }
@@ -423,13 +424,41 @@ local function Paint(t, item)
   c(t.innerTop, th.inner)
   c(t.accent, { acc[1], acc[2], acc[3], 1 })
   c(t.iconTrim, th.iconTrim)
+  -- 3.14.0: the Holo look (Holo.lua) draws the toast on the holographic
+  -- banner art instead: teal for info and warnings, the danger banner for
+  -- critical alerts. The icon moves clear of the banner's chevron.
+  local holo = Nock.Holo and Nock.Holo.AlertsOn and Core.Call(Nock.Holo.AlertsOn) and true or false
+  if holo and not t.holo then
+    t.holo = t:CreateTexture(nil, "BACKGROUND", nil, 2)
+    t.holo:SetAllPoints()
+  end
+  local plain = { t.bg, t.glow, t.innerTop, t.accent, t.iconTrim, t.edges[1], t.edges[2], t.edges[3], t.edges[4] }
+  for _, tex in ipairs(plain) do
+    if holo then tex:Hide() else tex:Show() end
+  end
+  if t.holo then
+    if holo then
+      t.holo:SetTexture(Nock.Holo.Tex(item.def.priority == "critical" and "banner_danger" or "banner_alert"))
+      t.holo:Show()
+    else
+      t.holo:Hide()
+    end
+  end
+  local iconX = holo and 28 or (PAD + 2)
+  t.iconTrim:ClearAllPoints()
+  t.iconTrim:SetPoint("LEFT", iconX, 0)
   t.icon:SetTexture(item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+  if type(item.icon) == "string" and item.icon:find("\\Holo\\", 1, true) then
+    t.icon:SetTexCoord(0, 1, 0, 1)
+  else
+    t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  end
   t.title:SetText(item.title or "")
   t.title:SetTextColor(th.title[1], th.title[2], th.title[3])
   t.sub:SetText(item.sub or "")
   t.sub:SetTextColor(th.sub[1], th.sub[2], th.sub[3])
   local hasSub = item.sub and item.sub ~= ""
-  local x = PAD + 2 + ICON + 2 + 10
+  local x = iconX + ICON + 2 + 10
   t.title:ClearAllPoints()
   t.sub:ClearAllPoints()
   t.title:SetWidth(W - x - PAD - 4)

@@ -32,6 +32,7 @@ Whenever Nock is updated:
        python3 tests/run_rewards.py
        python3 tests/run_ranks.py
        python3 tests/run_gold.py
+       python3 tests/run_holo.py
 
 5. Optionally build a local shareable zip to check the contents:
 
