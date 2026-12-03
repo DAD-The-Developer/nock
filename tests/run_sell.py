@@ -165,13 +165,69 @@ S.PaintTags()''')
 tag = lambda b: L('%s.nockSellTag and %s.nockSellTag._shown and %s.nockSellTag._text or ""' % (b, b, b))
 check(tag('B1') == "AH" and tag('B2') == "V", "tags: AH on the leather, V on the dagger (%s %s)" % (tag('B1'), tag('B2')))
 check(tag('B3') == "" , "…no K on a soulbound blue (only Keep that you marked or that is worth a lot gets one)")
-check(tag('B4') == "", "…none on grey junk")
+check(tag('B4') == "V", "grey junk shows V")
 run('S.Mark(401, "Keep"); S.PaintTags()')
 check(tag('B3') == "K", "marked Keep: K")
 run('Core.Set("sell", "tags", false); S.PaintTags()')
 check(tag('B1') == "", "Options: tags off hides them")
 run('Core.Set("sell", "tags", true)')
 check(L('B1.nockSellTag._points[1][1]') == "TOPRIGHT", "tag sits top-right, clear of the count (bottom-right) and the junk coin (top-left)")
+
+# before the first scan: tradeable unpriced items show "?", vendor-only items show V
+run(r'''
+reset(); setbags({ { 200, 20 }, { 960, 1 }, { 100, 1 }, { 600, 3 } })
+B1, B2, B3, B4 = bagbtn(0, 1), bagbtn(0, 2), bagbtn(0, 3), bagbtn(0, 4)
+ContainerFrame1 = CreateFrame("Frame", "ContainerFrame1", UIParent)
+ContainerFrame1.Items = { B1, B2, B3, B4 }
+S.PaintTags()
+''')
+check(tag('B1') == "?" and tag('B2') == "V" and tag('B3') == "V" and tag('B4') == "", "no AH data: ? on unpriced leather, V on the white dagger and grey, none on the quest item (%s %s %s %s)" % (tag('B1'), tag('B2'), tag('B3'), tag('B4')))
+
+# Classic-style named buttons with no GetBagID: bag = parent:GetID(), slot = btn:GetID()
+run(r'''
+reset(); price(200, 60); setbags({ { 200, 20 }, { 960, 1 } })
+ContainerFrame1, ContainerFrameCombinedBags = nil, nil
+local f = CreateFrame("Frame", "ContainerFrame2", UIParent)
+f._id = 0
+CF2B1 = CreateFrame("Button", "ContainerFrame2Item1", f)
+CF2B2 = CreateFrame("Button", "ContainerFrame2Item2", f)
+CF2B1._id, CF2B2._id = 1, 2
+CF2B1._parent, CF2B2._parent = f, f
+CF2B1.GetBagID, CF2B2.GetBagID = nil, nil
+S.PaintTags()
+''')
+tag2 = lambda b: L('%s.nockSellTag and %s.nockSellTag._shown and %s.nockSellTag._text or ""' % (b, b, b))
+check(L('#S.BagButtons()') == 2, "named ContainerFrameNItemM buttons are found without GetBagID or .Items (%s)" % L('#S.BagButtons()'))
+check(tag2('CF2B1') == "AH" and tag2('CF2B2') == "V", "those named buttons get tags from parent:GetID() + btn:GetID() (%s %s)" % (tag2('CF2B1'), tag2('CF2B2')))
+
+# ContainerFrame_Update hook paints immediately (not only after the 0.3s timer)
+run(r'''
+function hooksecurefunc(a, b, c)
+  if type(a) == "string" then
+    local orig = _G[a] or function() end
+    _G[a] = function(...) orig(...); b(...) end
+  else
+    local orig = a[b] or function() end
+    a[b] = function(self, ...) orig(self, ...); c(self, ...) end
+  end
+end
+function ContainerFrame_Update(frame) end
+S.HookBags()
+CF2B1.nockSellTag = nil
+ContainerFrame_Update(ContainerFrame2)
+''')
+check(tag2('CF2B1') == "AH", "hooking ContainerFrame_Update paints tags right away (%s)" % tag2('CF2B1'))
+
+# /nock sell debug
+run(r'''
+reset(); setbags({ { 200, 20 }, { 960, 1 }, { 100, 1 }, { 600, 3 } })
+ContainerFrame1 = CreateFrame("Frame", "ContainerFrame1", UIParent)
+D1, D2, D3, D4 = bagbtn(0, 1), bagbtn(0, 2), bagbtn(0, 3), bagbtn(0, 4)
+ContainerFrame1.Items = { D1, D2, D3, D4 }
+CHAT_LOG = {}; SlashCmdList.NOCK("sell debug")
+''')
+check("bag buttons found" in L('lines()') and "tags painted" in L('lines()') and "Bag verdicts:" in L('lines()'), "/nock sell debug is one line with counts (%s)" % L('lines()'))
+check("Vendor 2" in L('lines()') and "Keep 2" in L('lines()'), "debug verdict counts include the unpriced bags (%s)" % L('lines()'))
 
 # ---- slash -----------------------------------------------------------------------------------------------------------------------------------------------
 run('reset(); CHAT_LOG = {}; SlashCmdList.NOCK("sell keep " .. link(200))')

@@ -23,6 +23,7 @@
   /nock sell clear <item>           back to the advisor
   /nock sell margin <percent>       how much better the auction must be
   /nock sell tags | button on|off
+  /nock sell debug                 how many bag buttons and tags it can see
 ]]
 
 local Nock = _G.Nock
@@ -43,7 +44,7 @@ local S = Core.Register({
     { key = "button", label = "Sell Vendor-marked button at merchants (your click only)" },
   },
   help = {
-    "/nock sell — what to post, vendor or keep   /nock sell ah | vendor | keep | clear <item>   /nock sell margin <percent>",
+    "/nock sell — what to post, vendor or keep   /nock sell ah | vendor | keep | clear <item>   /nock sell margin <percent>   /nock sell debug",
   },
 })
 Nock.Sell = S
@@ -288,33 +289,55 @@ end
 
 -- Tags on bag slots -----------------------------------------------------------------------------------
 
-local TAG = { AH = { "AH", 1, 0.83, 0.3 }, Vendor = { "V", 0.78, 0.82, 0.78 }, Keep = { "K", 0.62, 0.72, 0.9 } }
+local TAG = { AH = { "AH", 1, 0.83, 0.3 }, Vendor = { "V", 0.78, 0.82, 0.78 }, Keep = { "K", 0.62, 0.72, 0.9 }, Need = { "?", 0.55, 0.55, 0.55 } }
 
--- Which tag a row shows: Keep only when you marked it or it is worth keeping.
+-- Which tag a row shows. Greys show V. Items with a vendor price but no
+-- auction price yet show V when the advisor already says Vendor, or a dim
+-- "?" when they are tradeable and waiting on a scan, so the tags are visible
+-- before the first Auction House visit. Keep only appears when you marked it
+-- or it is worth keeping.
 function S.TagFor(row)
-  if not row or row.quality == 0 then
+  if not row then
     return nil
   end
-  if row.verdict == "Keep" and not (row.detail and row.detail.marked)
-    and (row.detail and row.detail.vendor or 0) < (Nock.Gold and Nock.Gold.Threshold() or 10000) then
-    return nil
+  if row.quality == 0 then
+    return TAG.Vendor
+  end
+  if row.verdict == "Keep" and not (row.detail and row.detail.marked) then
+    if row.why == "no auction price yet" then
+      return TAG.Need
+    end
+    if (row.detail and row.detail.vendor or 0) < (Nock.Gold and Nock.Gold.Threshold() or 10000) then
+      return nil
+    end
   end
   return TAG[row.verdict]
 end
 
 local function TagOf(btn)
   local t = btn.nockSellTag
-  if not t then
-    t = btn:CreateFontString(nil, "OVERLAY", nil, 7)
-    local T = _G.NockTheme
-    if T and T.EnsureFont then
-      T.EnsureFont(t, 10, "OUTLINE")
-    elseif t.SetFont then
-      pcall(t.SetFont, t, "Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
-    end
-    t:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -2, -2)
-    btn.nockSellTag = t
+  if t then
+    return t
   end
+  if not btn.CreateFontString then
+    return nil
+  end
+  local ok, fs = pcall(btn.CreateFontString, btn, nil, "OVERLAY", nil, 7)
+  if not (ok and fs) then
+    ok, fs = pcall(btn.CreateFontString, btn, nil, "OVERLAY")
+  end
+  if not (ok and fs) then
+    return nil
+  end
+  t = fs
+  local T = _G.NockTheme
+  if T and T.EnsureFont then
+    T.EnsureFont(t, 10, "OUTLINE")
+  elseif t.SetFont then
+    pcall(t.SetFont, t, "Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
+  end
+  t:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -2, -2)
+  btn.nockSellTag = t
   return t
 end
 
@@ -324,63 +347,200 @@ function S.SetTag(btn, row)
     if btn.nockSellTag then
       btn.nockSellTag:Hide()
     end
-    return
+    return false
   end
   local t = TagOf(btn)
+  if not t then
+    return false
+  end
   t:SetText(def[1])
   t:SetTextColor(def[2], def[3], def[4], 1)
   t:Show()
+  return true
 end
 
--- The default bag frames (Forever's modern ContainerFrame). Anything unexpected is skipped.
-function S.BagButtons()
-  local out = {}
-  local function take(frame)
-    if not frame then
-      return
+-- Bag id for a container item button. Forever's modern buttons have
+-- GetBagID; Classic-style ContainerFrameNItemM buttons do not, and use the
+-- parent frame's id (the bag) and the button's id (the slot).
+function S.BagOf(btn, frame)
+  if not btn then
+    return nil
+  end
+  if type(btn.GetBagID) == "function" then
+    local ok, bag = pcall(btn.GetBagID, btn)
+    if ok and tonumber(bag) then
+      return tonumber(bag)
     end
-    local items = {}
-    if frame.EnumerateValidItems then
-      local ok = pcall(function()
-        for _, b in frame:EnumerateValidItems() do
-          items[#items + 1] = b
-        end
-      end)
-      if not ok then
-        items = {}
+  end
+  if type(btn.bagID) == "number" then
+    return btn.bagID
+  end
+  local parent = btn.GetParent and btn:GetParent()
+  if parent and parent ~= btn and type(parent.GetID) == "function" then
+    local ok, id = pcall(parent.GetID, parent)
+    if ok and tonumber(id) then
+      return tonumber(id)
+    end
+  end
+  if parent and parent ~= btn and type(parent.GetBagID) == "function" then
+    local ok, id = pcall(parent.GetBagID, parent)
+    if ok and tonumber(id) then
+      return tonumber(id)
+    end
+  end
+  if frame and frame ~= btn and type(frame.GetID) == "function" then
+    local ok, id = pcall(frame.GetID, frame)
+    if ok and tonumber(id) then
+      return tonumber(id)
+    end
+  end
+  if frame and frame ~= btn and type(frame.GetBagID) == "function" then
+    local ok, id = pcall(frame.GetBagID, frame)
+    if ok and tonumber(id) then
+      return tonumber(id)
+    end
+  end
+end
+
+function S.SlotOf(btn)
+  if not (btn and type(btn.GetID) == "function") then
+    return nil
+  end
+  local ok, id = pcall(btn.GetID, btn)
+  if ok and tonumber(id) then
+    return tonumber(id)
+  end
+end
+
+local MAX_BAG_FRAMES, MAX_BAG_SLOTS, MAX_COMBINED_SLOTS = 13, 36, 144
+
+local function addButton(out, seen, btn, frame)
+  if not btn or seen[btn] then
+    return
+  end
+  local bag, slot = S.BagOf(btn, frame), S.SlotOf(btn)
+  if bag and slot then
+    seen[btn] = true
+    out[#out + 1] = { btn = btn, bag = bag, slot = slot }
+  end
+end
+
+local function buttonsOn(frame, out, seen)
+  if not frame then
+    return
+  end
+  local items = {}
+  if type(frame.EnumerateValidItems) == "function" then
+    local ok = pcall(function()
+      for _, b in frame:EnumerateValidItems() do
+        items[#items + 1] = b
       end
+    end)
+    if not ok then
+      items = {}
     end
-    if #items == 0 and frame.Items then
-      items = frame.Items
-    end
-    for _, b in ipairs(items) do
-      if b.GetBagID and b.GetID then
-        local okb, bag = pcall(b.GetBagID, b)
-        if okb and tonumber(bag) then
-          out[#out + 1] = { btn = b, bag = bag, slot = b:GetID() }
-        end
+  end
+  if #items == 0 then
+    local list = frame.Items or frame.items
+    if type(list) == "table" then
+      for _, b in ipairs(list) do
+        items[#items + 1] = b
       end
     end
   end
-  take(_G.ContainerFrameCombinedBags)
-  for i = 1, 13 do
-    take(_G["ContainerFrame" .. i])
+  local name = frame.GetName and frame:GetName()
+  if type(name) == "string" and name ~= "" then
+    local n = tonumber(frame.size) or MAX_BAG_SLOTS
+    if name:find("Combined", 1, true) then
+      n = math.max(n, MAX_COMBINED_SLOTS)
+    end
+    for j = 1, n do
+      local b = _G[name .. "Item" .. j]
+      if b then
+        items[#items + 1] = b
+      end
+    end
+  end
+  for _, b in ipairs(items) do
+    addButton(out, seen, b, frame)
+  end
+end
+
+-- Default bag frames: combined bags, ContainerFrame1–13, and named
+-- ContainerFrameNItemM buttons (Forever may have any of these).
+function S.BagButtons()
+  local out, seen = {}, {}
+  buttonsOn(_G.ContainerFrameCombinedBags, out, seen)
+  for i = 1, MAX_BAG_FRAMES do
+    local frame = _G["ContainerFrame" .. i]
+    buttonsOn(frame, out, seen)
+    for j = 1, MAX_BAG_SLOTS do
+      addButton(out, seen, _G["ContainerFrame" .. i .. "Item" .. j], frame)
+    end
   end
   return out
 end
 
 function S.PaintTags()
+  S.HookBags()
   if not Core.Enabled("sell") then
-    return
+    return 0
   end
+  local n = 0
   for _, e in ipairs(S.BagButtons()) do
-    S.SetTag(e.btn, RowFor(e.bag, e.slot))
+    if S.SetTag(e.btn, RowFor(e.bag, e.slot)) then
+      n = n + 1
+    end
   end
+  return n
+end
+
+-- One line for /nock sell debug: what the bag frames and the advisor see.
+function S.DebugLine()
+  local painted = S.PaintTags() or 0
+  local buttons = S.BagButtons()
+  local ah, v, k, q = 0, 0, 0, 0
+  for _, e in ipairs(buttons) do
+    local t = e.btn.nockSellTag
+    local text = t and t.IsShown and t:IsShown() and t.GetText and t:GetText()
+    if text == "AH" then
+      ah = ah + 1
+    elseif text == "V" then
+      v = v + 1
+    elseif text == "K" then
+      k = k + 1
+    elseif text == "?" then
+      q = q + 1
+    end
+  end
+  local rows = S.Scan()
+  local sah, sv, sk = 0, 0, 0
+  for _, r in ipairs(rows) do
+    if r.verdict == "AH" then
+      sah = sah + 1
+    elseif r.verdict == "Vendor" then
+      sv = sv + 1
+    else
+      sk = sk + 1
+    end
+  end
+  return string.format(
+    "Sell tags: %d bag buttons found, %d tags painted (AH %d, V %d, K %d, ? %d). Bag verdicts: AH %d, Vendor %d, Keep %d.",
+    #buttons, painted, ah, v, k, q, sah, sv, sk)
 end
 
 local pendingTags
 local function SoonTags()
-  if pendingTags or not (C_Timer and C_Timer.After) then
+  if pendingTags then
+    if C_Timer and C_Timer.After then
+      -- already queued; still try a hook in case frames appeared
+      S.HookBags()
+    end
+    return
+  end
+  S.HookBags()
+  if not (C_Timer and C_Timer.After) then
+    pcall(S.PaintTags)
     return
   end
   pendingTags = true
@@ -391,16 +551,59 @@ local function SoonTags()
 end
 S.SoonTags = SoonTags
 
-Core.On("BAG_UPDATE_DELAYED", "sell", SoonTags)
-Core.On("PLAYER_ENTERING_WORLD", "sell", SoonTags)
-Core.On("AUCTION_HOUSE_CLOSED", "sell", SoonTags)
-if hooksecurefunc then
-  for _, name in ipairs({ "OpenAllBags", "ToggleAllBags", "OpenBackpack", "ToggleBackpack", "ToggleBag" }) do
-    if type(_G[name]) == "function" then
-      pcall(hooksecurefunc, name, SoonTags)
+local hookedNames, hookedFrames = {}, {}
+
+local function AfterBagUpdate()
+  pcall(S.PaintTags)
+end
+
+function S.HookBags()
+  if hooksecurefunc then
+    for _, name in ipairs({
+      "ContainerFrame_Update", "ContainerFrame_UpdateAll",
+      "OpenAllBags", "ToggleAllBags", "OpenBackpack", "ToggleBackpack", "ToggleBag",
+    }) do
+      if not hookedNames[name] and type(_G[name]) == "function" then
+        hookedNames[name] = true
+        pcall(hooksecurefunc, name, AfterBagUpdate)
+      end
     end
   end
+  local function hookFrame(frame)
+    if not frame or hookedFrames[frame] then
+      return
+    end
+    hookedFrames[frame] = true
+    if hooksecurefunc then
+      if type(frame.UpdateItems) == "function" then
+        pcall(hooksecurefunc, frame, "UpdateItems", AfterBagUpdate)
+      end
+      if type(frame.Update) == "function" then
+        pcall(hooksecurefunc, frame, "Update", AfterBagUpdate)
+      end
+    end
+    if frame.HookScript then
+      pcall(frame.HookScript, frame, "OnShow", AfterBagUpdate)
+    end
+  end
+  hookFrame(_G.ContainerFrameCombinedBags)
+  for i = 1, MAX_BAG_FRAMES do
+    hookFrame(_G["ContainerFrame" .. i])
+  end
 end
+
+Core.On("BAG_UPDATE", "sell", SoonTags)
+Core.On("BAG_UPDATE_DELAYED", "sell", SoonTags)
+Core.On("PLAYER_LOGIN", "sell", function()
+  S.HookBags()
+  SoonTags()
+end)
+Core.On("PLAYER_ENTERING_WORLD", "sell", function()
+  S.HookBags()
+  SoonTags()
+end)
+Core.On("AUCTION_HOUSE_CLOSED", "sell", SoonTags)
+S.HookBags()
 
 -- Merchant button ----------------------------------------------------------------------------------------
 
@@ -619,6 +822,8 @@ function S:Slash(rest)
     Core.Set("sell", word, v)
     S.SoonTags()
     return Core.Say("Sell advisor " .. word .. ": " .. (v and "on" or "off"))
+  elseif word == "debug" then
+    return Core.Say(S.DebugLine())
   end
   for _, l in ipairs(S.StatusLines()) do
     Core.Say(l)

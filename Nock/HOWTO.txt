@@ -393,7 +393,9 @@ Sell advisor (/nock sell): bag tooltips and AH / V / K tags on bag slots. AH
   consumables are Keep. /nock sell ah | vendor | keep <item> marks an item,
   /nock sell clear <item> removes the mark. At a merchant a "Sell
   Vendor-marked" button sells only items whose verdict is Vendor, on your
-  click, each slot checked again before it is sold.
+  click, each slot checked again before it is sold. Greys show a V tag; items
+  that need an auction price and do not have one yet show a dim ?. /nock sell
+  debug prints how many bag buttons and tags Nock can see.
 
 Gold while levelling (new in 3.13.0)
 ------------------------------------
