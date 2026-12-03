@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Nock 3.14.0: sell advisor (AH / Vendor / Keep), the one-click Vendor-marked button and its safety rules (Lua 5.1 via lupa)."""
+import sys
+sys.path.insert(0, __import__("os").path.dirname(__file__))
+from goldpro_env import *
+
+run(r'''
+function row(id, count, extra)
+  local info = G.Info(id)
+  local r = { id = id, count = count or 1, quality = info.quality, classID = info.classID, price = info.price, link = info.link, name = info.name,
+    noValue = info.price == 0, bound = info.bind == 1 }
+  for k, v in pairs(extra or {}) do r[k] = v end
+  return r
+end
+function verdict(id, count, extra) local v, why, d = S.Verdict(row(id, count, extra)); VWHY, VD = why, d; return v end
+function price(id, p, age) P.Record(id, p, T - (age or 0)) end
+''')
+
+# ---- AH vs vendor math --------------------------------------------------------------------------------------------------
+run('reset(); NET, DEP = S.NetAH(60, 20, 15)')
+check(L('NET') == 1095 and L('DEP') == 45, "net = 20 x 60c less the 5%% cut and a 15%% deposit estimate: 12s 0c → %s (deposit %s)" % (L('NET'), L('DEP')))
+check(L('S.Margin(300)') == 50 and L('S.Margin(10000)') == 1500, "margin: 15% of the vendor value, never under 50c")
+run('reset(); price(200, 60)')
+check(L('verdict(200, 20)') == "AH" and L('VD.net') == 1095 and L('VD.vendor') == 300, "Light Leather x20: 60c at the AH beats 3s at the vendor → AH")
+run('reset(); price(200, 17)')
+check(L('verdict(200, 20)') == "Vendor", "…at 17c the auction doesn't beat the vendor by the margin → Vendor")
+run('reset(); price(200, 18)')
+check(L('verdict(200, 20)') == "Vendor", "…18c: net 307-45=262 < 300+50 → Vendor")
+run('reset(); price(200, 40)')
+check(L('verdict(200, 20)') == "AH", "…40c: net 760-45=715 ≥ 350 → AH")
+run('reset(); price(200, 20)')
+check(L('verdict(200, 20)') == "Vendor", "…20c: net 335 is under 3s + the 50c margin → Vendor")
+run('reset(); price(200, 21)')
+check(L('verdict(200, 20)') == "AH", "…21c: net 354 clears 3s + 50c → AH")
+run('reset(); price(300, 16000)')
+check(L('verdict(300, 1)') == "Vendor" and L('VD.net') == 13400, "Heavy Bracers: auction 13400 vs vendor 12000 is under the 15% margin (1800) → Vendor")
+run('Core.Set("sell", "margin", 5)')
+check(L('verdict(300, 1)') == "AH", "…with the margin at 5% it's AH")
+run('Core.Set("sell", "margin", 15)')
+run('reset()')
+check(L('verdict(200, 20)') == "Keep" and L('VWHY') == "no auction price yet", "trade goods with no price: Keep, never vendored blind")
+run('reset(); price(200, 500, 4 * 86400)')
+check(L('verdict(200, 20)') == "Keep", "a 4 day old price is too old for the advisor")
+run('reset(); price(200, 500, 2 * 86400)')
+check(L('verdict(200, 20)') == "AH", "…2 days is fine")
+run('reset(); price(950, 5)')
+check(L('verdict(950, 20)') == "Vendor" and L('VD.ah') == 5, "Linen Cloth: priced but not worth posting → Vendor (a price that says so)")
+run('reset()')
+check(L('verdict(100, 5)') == "Vendor" and L('VWHY') == "junk", "grey: Vendor (junk)")
+check(L('verdict(600, 3)') == "Keep" and L('VWHY') == "quest item", "quest item: Keep")
+check(L('verdict(800, 200)') == "Keep" and L('VWHY') == "ammo", "ammo: Keep")
+check(L('verdict(980, 1)') == "Keep", "bag: Keep")
+check(L('verdict(900, 20)') == "Keep", "food and drink: Keep")
+check(L('verdict(401, 1)') == "Keep" and L('VWHY') == "soulbound, above green", "soulbound blue gear: Keep")
+check(L('verdict(402, 1)') == "Keep", "soulbound green gear with no price: Keep (needs a price)")
+check(L('verdict(960, 1)') == "Vendor", "plain white gear, no price: Vendor")
+check(L('verdict(970, 1)') == "Keep" and L('VWHY') == "no auction price yet", "unbound green gear, no price: Keep")
+run('price(970, 5000)')
+check(L('verdict(970, 1)') == "AH", "…priced at 50s: AH")
+run('price(401, 90000)')
+check(L('verdict(401, 1)') == "Keep", "soulbound gear can't be auctioned: the price is ignored, still Keep")
+run('price(301, 5)')
+check(L('verdict(301, 1)') == "Vendor", "cloak: Vendor")
+run('reset(); price(500, 4000)')
+check(L('verdict(500, 1)') == "AH", "recipe with an auction price: AH")
+run('reset()')
+check(L('verdict(500, 1)') == "Keep", "recipe without one: Keep")
+run('reset(); price(600, 90000)')
+check(L('verdict(600, 3)') == "Keep", "quest item never posted")
+
+# ---- marks win ------------------------------------------------------------------------------------------------------------------------
+run('reset(); price(200, 500); S.Mark(200, "Keep")')
+check(L('verdict(200, 20)') == "Keep" and L('VWHY') == "marked by you", "marked Keep wins over a great auction price")
+run('S.Mark(200, "Vendor")')
+check(L('verdict(200, 20)') == "Vendor" and L('VD.marked') is True, "marked Vendor wins")
+run('S.Mark(401, "Vendor")')
+check(L('verdict(401, 1)') == "Vendor", "a soulbound blue marked Vendor by you is Vendor")
+run('S.Mark(401, "AH")')
+check(L('verdict(401, 1)') == "AH", "marked AH")
+
+# ---- CanSell: the button's own guard, independent of the verdict ------------------------------------------------------------------------
+run('reset()')
+check(L('S.CanSell(row(600, 3), "Vendor", false)') is False, "quest item forced to Vendor: never sold")
+check(L('S.CanSell(row(401, 1), "Vendor", false)') is False, "soulbound blue forced to Vendor: never sold")
+check(L('S.CanSell(row(401, 1), "Vendor", true)') is True, "…unless you marked it")
+check(L('S.CanSell(row(402, 1), "Vendor", false)') is True, "soulbound green may go (not above green)")
+check(L('S.CanSell(row(200, 20), "Keep", false)') is False and L('S.CanSell(row(200, 20), "AH", false)') is False, "Keep and AH are never sold")
+check(L('S.CanSell(row(800, 200), "Vendor", false)') is False, "ammo forced to Vendor: never sold")
+check(L('S.CanSell(row(200, 20, { locked = true }), "Vendor", true)') is False, "locked slots never")
+check(L('S.CanSell(row(600, 3, { price = 0, noValue = true }), "Vendor", true)') is False, "no vendor price: can't sell")
+
+# ---- bags, the list, the merchant button ----------------------------------------------------------------------------------------------------
+run(r'''reset(); price(200, 60); price(950, 5)
+setbags({ { 100, 5 }, { 200, 20 }, { 950, 20 }, { 960, 1 }, { 600, 3 }, { 401, 1 }, { 402, 1 }, { 970, 1 }, { 800, 200 } })
+ROWS = S.Scan()
+LIST, TOTAL = S.VendorList(ROWS)
+NAMES = {}; for _, r in ipairs(LIST) do NAMES[#NAMES + 1] = r.id end''')
+check(L('table.concat(NAMES, ",")') == "100,950,960", "Vendor list: grey, linen, plain dagger — not the AH leather, quest, soulbound blue or green, green dagger or ammo (%s)" % L('table.concat(NAMES, ",")'))
+check(L('TOTAL') == 5 * 45 + 20 * 13 + 400, "total = %s" % L('TOTAL'))
+run('Core.Dispatch("MERCHANT_SHOW"); RunTimers(2)')
+check(L('#USED') == 0, "opening a merchant sells nothing by itself")
+run('MerchantFrame = MerchantFrame or CreateFrame("Frame", "MerchantFrame", UIParent); S.panel = nil; Core.Dispatch("MERCHANT_SHOW")')
+check(L('S.panel ~= nil') and L('S.panel.button.nockText._text') == "SELL VENDOR-MARKED", "a Sell Vendor-marked button under the merchant window")
+check("3 items marked Vendor" in L('S.panel.text._text'), "panel text: %s" % L('S.panel.text._text'))
+check(L('S.panel._points[1][1]') == "TOPLEFT" and L('S.panel._points[1][3]') == "BOTTOMLEFT", "panel sits under the merchant window, not over it")
+run('OKS, MSG = S.SellMarked(); RunTimers(1); RunTimers(1)')
+check(L('table.concat(USED, ",")') == "100,950,960", "one click sells exactly the Vendor list (%s)" % L('table.concat(USED, ",")'))
+check("Sold 3 items" in L('lines()'), "one summary line (%s)" % L('lines()'))
+check(L('BAGS[2][1]') == 200 and L('BAGS[5][1]') == 600 and L('BAGS[6][1]') == 401 and L('BAGS[9][1]') == 800, "AH leather, quest item, soulbound blue and ammo are still in the bags")
+run('Core.Dispatch("MERCHANT_CLOSED")')
+check(L('(S.SellMarked())') is False, "no merchant open: the button does nothing")
+
+# bags shift while selling
+run(r'''reset(); price(950, 5)
+setbags({ { 950, 20 }, { 960, 1 }, { 100, 2 } })
+USED = {}; Core.Dispatch("MERCHANT_SHOW")
+S.BATCH = 1
+S.SellMarked()
+BAGS[2] = { 401, 1 }   -- a soulbound blue moves into the next slot while the batch waits
+RunTimers(1); RunTimers(1); RunTimers(1)
+S.BATCH = 8''')
+check(L('table.concat(USED, ",")') == "950,100" and L('BAGS[2][1]') == 401, "a slot that changed to a protected item mid-sale is skipped (%s)" % L('table.concat(USED, ",")'))
+run('Core.Dispatch("MERCHANT_CLOSED")')
+run(r'''reset(); setbags({ { 600, 3 }, { 401, 1 } }); Core.Dispatch("MERCHANT_SHOW")
+S.Refresh()''')
+check(L('S.panel.text._text') == "Nothing marked Vendor" and L('S.panel.button.nockEnabled') is False, "nothing to sell: says so and the button is off")
+run('Core.Dispatch("MERCHANT_CLOSED")')
+run('reset(); Core.Set("sell", "button", false); S.panel:Hide(); setbags({ { 950, 1 } }); Core.Dispatch("MERCHANT_SHOW")')
+check(L('S.panel._shown') is False, "Options: button off → hidden")
+run('Core.Set("sell", "button", true); Core.Dispatch("MERCHANT_CLOSED")')
+
+# ---- the junk seller is untouched (greys only) and the button never fights it ---------------------------------------------------------------------
+run(r'''reset(); Core.Set("vendor", "sell", true); setbags({ { 100, 5 }, { 960, 1 }, { 401, 1 } })
+function IsShiftKeyDown() return false end; function CanMerchantRepair() return false end
+USED = {}; Core.Dispatch("MERCHANT_SHOW"); RunTimers(2); Core.Dispatch("MERCHANT_CLOSED")
+Core.Set("vendor", "sell", false)''')
+check(L('table.concat(USED, ",")') == "100", "the existing junk seller still sells greys only")
+
+# ---- tooltip line and bag tags ---------------------------------------------------------------------------------------------------------------------
+run(r'''reset(); price(200, 60); setbags({ { 200, 20 }, { 960, 1 }, { 401, 1 }, { 100, 1 }, { 301, 1 }, { 202, 5 } })
+TT = { added = {} }
+function TT:AddLine(t) self.added[#self.added + 1] = t end
+function TT:AddDoubleLine(a, b) self.added[#self.added + 1] = a .. " | " .. b end
+function TT:Show() end
+S.OnBagTip(TT, 0, 1)''')
+check(L('TT.added[1]') == "Sell: post on the Auction House | 10s 95c after cut (vendor 3s)", "tooltip: AH line with the numbers (%s)" % L('TT.added[1]'))
+run('TT.added = {}; S.OnBagTip(TT, 0, 2)')
+check(L('TT.added[1]') == "Sell: vendor | vendor price", "tooltip: vendor line (%s)" % L('TT.added[1]'))
+run('TT.added = {}; S.OnBagTip(TT, 0, 3)')
+check(L('#TT.added') == 0, "tooltip: no second Keep line where the 3.13 tag already says Keep — worth selling")
+run('TT.added = {}; S.OnBagTip(TT, 0, 6)')
+check("Keep | no auction price yet" == L('TT.added[1]'), "tooltip: Keep with the reason (%s)" % L('TT.added[1]'))
+run('TT.added = {}; S.OnBagTip(TT, 0, 4)')
+check(L('#TT.added') == 0, "greys: no extra line (the junk line says it)")
+run('TT.added = {}; Core.Set("sell", "tip", false); S.OnBagTip(TT, 0, 1); Core.Set("sell", "tip", true)')
+check(L('#TT.added') == 0, "Options: tooltip line off")
+run('TT.added = {}; S.OnBagTip(TT, 0, 5)')
+check(L('TT.added[1]') == "Sell: vendor | vendor price", "cloak: vendor")
+# tags on the default bag frames
+run(r'''function bagbtn(bag, slot) local b = CreateFrame("Button", nil, UIParent); b.GetBagID = function() return bag end; b.GetID = function() return slot end; return b end
+B1, B2, B3, B4 = bagbtn(0, 1), bagbtn(0, 2), bagbtn(0, 3), bagbtn(0, 4)
+ContainerFrame1 = CreateFrame("Frame", nil, UIParent)
+ContainerFrame1.Items = { B1, B2, B3, B4 }
+S.PaintTags()''')
+tag = lambda b: L('%s.nockSellTag and %s.nockSellTag._shown and %s.nockSellTag._text or ""' % (b, b, b))
+check(tag('B1') == "AH" and tag('B2') == "V", "tags: AH on the leather, V on the dagger (%s %s)" % (tag('B1'), tag('B2')))
+check(tag('B3') == "" , "…no K on a soulbound blue (only Keep that you marked or that is worth a lot gets one)")
+check(tag('B4') == "", "…none on grey junk")
+run('S.Mark(401, "Keep"); S.PaintTags()')
+check(tag('B3') == "K", "marked Keep: K")
+run('Core.Set("sell", "tags", false); S.PaintTags()')
+check(tag('B1') == "", "Options: tags off hides them")
+run('Core.Set("sell", "tags", true)')
+check(L('B1.nockSellTag._points[1][1]') == "TOPRIGHT", "tag sits top-right, clear of the count (bottom-right) and the junk coin (top-left)")
+
+# ---- slash -----------------------------------------------------------------------------------------------------------------------------------------------
+run('reset(); CHAT_LOG = {}; SlashCmdList.NOCK("sell keep " .. link(200))')
+check(L('S.Marks()[200]') == "Keep" and "Light Leather: marked Keep" in L('lines()'), "/nock sell keep [item] marks it (%s)" % L('lines()'))
+run('SlashCmdList.NOCK("sell vendor " .. link(200)); SlashCmdList.NOCK("sell ah " .. link(201))')
+check(L('S.Marks()[200]') == "Vendor" and L('S.Marks()[201]') == "AH", "vendor / ah marks")
+run('SlashCmdList.NOCK("sell clear " .. link(200))')
+check(L('S.Marks()[200]') is None, "clear")
+run('CHAT_LOG = {}; SlashCmdList.NOCK("sell keep")')
+check("Shift-click an item" in L('lines()'), "no item: explains")
+run('CHAT_LOG = {}; SlashCmdList.NOCK("sell margin 25")')
+check(L('Core.Get("sell", "margin")') == 25 and "25%" in L('lines()'), "/nock sell margin 25")
+run('SlashCmdList.NOCK("sell margin 15"); reset(); price(200, 60); setbags({ { 200, 20 }, { 960, 1 }, { 600, 1 } }); CHAT_LOG = {}; SlashCmdList.NOCK("sell")')
+check("Post on the AH: 1 item, about 10s 95c" in L('lines()') and "Vendor: 1 item" in L('lines()') and "Keep: 1 item" in L('lines()') and "Best to post: Light Leather x20" in L('lines()'), "/nock sell summary (%s)" % L('lines()'))
+run('reset(); setbags({ { 200, 20 } }); CHAT_LOG = {}; SlashCmdList.NOCK("sell")')
+check("No auction prices yet" in L('lines()'), "no prices at all: points to /nock scan")
+
+finish("SELL")

@@ -2,7 +2,7 @@
 ## Title: Nock
 ## Notes: Keyboard hunter hands, one-click BM/Marks profiles (keys, macros, talent plan) and written field manuals for World of Warcraft: Forever.
 ## Author: Nock
-## Version: 3.13.0
+## Version: 3.14.0
 ## X-Curse-Project-ID: 1820419
 ## SavedVariables: NockDB
 ## SavedVariablesPerCharacter: NockCharDB
@@ -52,6 +52,9 @@ Tool_Trainer.lua
 Tool_Tracker.lua
 Tool_PvP.lua
 Tool_Gold.lua
+Tool_Prices.lua
+Tool_Sell.lua
+Tool_Gph.lua
 Keys_Dedicated.lua
 QuestDrops.lua
 Flights.lua

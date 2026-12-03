@@ -64,6 +64,8 @@ local ALERTS = {
     title = "{title}", sub = "{sub}", cooldown = 0, label = "Junk sold / repaired" },
   { id = "gold.drop", category = "gold", priority = "info", icon = "Interface\\Icons\\INV_Misc_Coin_01",
     title = "{item}", sub = "{why}  ·  {worth}", cooldown = 0, label = "Valuable loot (over the keep value, green+, recipes)" },
+  { id = "gph.summary", category = "gold", priority = "info", icon = "Interface\\Icons\\INV_Misc_Coin_03",
+    title = "Farm session: {title}", sub = "{sub}", cooldown = 0, label = "Farm session summary" },
   { id = "gold.train", category = "gold", priority = "info", icon = "Interface\\Icons\\INV_Misc_Note_01",
     title = "Profession rank ready", sub = "{text}", cooldown = 0, contexts = { pvp = false }, label = "Next profession rank can be trained" },
   { id = "route.levelup", category = "route", priority = "info", icon = "Interface\\Icons\\INV_Misc_Map_01",

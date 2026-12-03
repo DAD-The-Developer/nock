@@ -363,6 +363,38 @@ upgraded from Rank 1 to Rank 3"). The pet bar is checked the same way against
 your pet's spellbook. Never in combat (it waits for the fight to end), and a
 slot holding a different spell, a macro or an item is never touched.
 
+Pro gold tools (new in 3.14.0, Wow Forever)
+-------------------------------------------
+Three tools, each with its own switches in Options > Tools.
+Price memory (/nock scan, /nock prices): with the Auction House open, press
+  Scan prices under its window (or /nock scan). Nock reads the market in pages
+  and waits between requests and after Blizzard's own searches, so it never
+  floods the server; Stop or closing the window ends it. It stores the lowest
+  buyout and the median of your last 5 scans per item, with the time, for your
+  realm and faction (account wide). Prices older than 7 days are dropped.
+  "Scan my bag items and tracked items automatically" scans when the Auction
+  House opens (at most every 15 minutes); /nock scan all scans everything
+  listed. Works without Auctionator; if Auctionator has a fresher price, that
+  one is used. Tooltips, bag value and the Keep tag use this one source.
+  /nock prices shows how many prices are stored and how old.
+Farm meter (/nock gph): a small panel with Coin, Vendor, Auction after cut and
+  Total lines, gold per hour (after the first minute), the time and the zone.
+  Start / Pause / Resume, End (saves and summarises) and Reset (click twice).
+  Move it with /nock unlock. The total counts each item once at its better
+  price, so vendor and auction values are not added together. Soulbound and
+  quest items have no auction value. Zones (or subzones, /nock gph sub on) with
+  5+ minutes are saved; /nock gph best ranks them by gold per hour. A session
+  saved over 10 minutes before you log in comes back paused.
+Sell advisor (/nock sell): bag tooltips and AH / V / K tags on bag slots. AH
+  means the auction value after the 5% cut and a deposit estimate beats the
+  vendor price by the margin (15%, at least 50c; /nock sell margin 25) and the
+  price is under 3 days old. Greys are Vendor. Trade goods and green or better
+  gear with no fresh price, soulbound gear above green, quest items and
+  consumables are Keep. /nock sell ah | vendor | keep <item> marks an item,
+  /nock sell clear <item> removes the mark. At a merchant a "Sell
+  Vendor-marked" button sells only items whose verdict is Vendor, on your
+  click, each slot checked again before it is sold.
+
 Gold while levelling (new in 3.13.0)
 ------------------------------------
 Six parts, each with a switch in Options > Tools (Gold while levelling) and

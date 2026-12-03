@@ -85,13 +85,14 @@ function M.Info(item)
   if not f or not item then
     return nil
   end
-  local ok, name, link, quality, _, _, _, subType, stack, _, _, price, classID, subclassID = pcall(f, item)
+  local ok, name, link, quality, _, _, _, subType, stack, _, _, price, classID, subclassID, bindType = pcall(f, item)
   if not ok or not name then
     return nil
   end
   local id = tonumber(item) or tonumber(tostring(link or item):match("item:(%d+)"))
   return { id = id, name = name, link = link, quality = tonumber(quality) or 1, price = tonumber(price) or 0,
-    classID = tonumber(classID), subclassID = tonumber(subclassID), subType = subType, stack = tonumber(stack) or 1 }
+    classID = tonumber(classID), subclassID = tonumber(subclassID), subType = subType, stack = tonumber(stack) or 1,
+    bind = tonumber(bindType) }
 end
 
 -- Auctionator's last scanned price for one, in copper, or nil (not installed / never seen).
@@ -100,21 +101,16 @@ function M.HasAuctionator()
   return type(A) == "table" and type(A.API) == "table" and type(A.API.v1) == "table" and true or false
 end
 
+-- 3.14.0: one price source for every display. Tool_Prices keeps Nock's own
+-- Auction House scans (per realm and faction) and reads Auctionator; it hands
+-- back the fresher of the two. -> copper, label ("Nock scan 2h ago" / "Auctionator").
 function M.AHPrice(link, id)
-  if not M.HasAuctionator() then
+  local P = Nock.Prices
+  if not (P and P.Price) then
     return nil
   end
-  local api = _G.Auctionator.API.v1
-  local v
-  if link and type(api.GetAuctionPriceByItemLink) == "function" then
-    local ok, p = pcall(api.GetAuctionPriceByItemLink, "Nock", link)
-    v = ok and tonumber(p) or nil
-  end
-  if not v and id and type(api.GetAuctionPriceByItemID) == "function" then
-    local ok, p = pcall(api.GetAuctionPriceByItemID, "Nock", id)
-    v = ok and tonumber(p) or nil
-  end
-  return (v and v > 0) and v or nil
+  local price, label = P.Price(id, link)
+  return price, label
 end
 
 -- Value of a stack: { vendor = each, ah = each or nil, count, best = the larger total }
@@ -123,10 +119,10 @@ function M.Value(info, count)
     return nil
   end
   count = tonumber(count) or 1
-  local ah = M.AHPrice(info.link, info.id)
+  local ah, ahSrc = M.AHPrice(info.link, info.id)
   local vendor = info.price or 0
   local each = math.max(vendor, ah or 0)
-  return { vendor = vendor, ah = ah, count = count, each = each, best = each * count, source = (ah and ah > vendor) and "auction" or "vendor" }
+  return { vendor = vendor, ah = ah, ahSrc = ahSrc, count = count, each = each, best = each * count, source = (ah and ah > vendor) and "auction" or "vendor" }
 end
 
 M.RECIPE_CLASS = 9
@@ -171,7 +167,7 @@ function M.TipLines(info, count)
   end
   if v.ah then
     out[#out + 1] = { v.count > 1 and string.format("Auction  %s each, %s for %d", Core.Money(v.ah), Core.Money(v.ah * v.count), v.count)
-      or ("Auction  " .. Core.Money(v.ah)), "Auctionator" }
+      or ("Auction  " .. Core.Money(v.ah)), v.ahSrc or "Auctionator" }
   end
   local keep, why = M.IsKeep(info, v)
   if keep then
@@ -814,7 +810,7 @@ function M.StatusLines()
     s.net >= 0 and "+" or "-", M.Short(math.abs(s.net)), s.perHour and (", " .. M.Short(s.perHour) .. " per hour") or "")
   local b = M.BagValue()
   out[#out + 1] = string.format("Bags: %s at a vendor%s.", M.Short(b.vendor),
-    b.ah and (", " .. M.Short(b.ah) .. " at auction (Auctionator)") or (M.HasAuctionator() and "" or " (install Auctionator for auction prices)"))
+    b.ah and (", " .. M.Short(b.ah) .. " at auction (Auctionator)") or (M.HasAuctionator() and "" or " (scan the Auction House, /nock scan, or install Auctionator for auction prices)"))
   if #b.keep > 0 then
     local parts = {}
     for i = 1, math.min(5, #b.keep) do

@@ -22,6 +22,17 @@ If the game says it is out of date, enable "Load out of date AddOns"
 once, then tell me the interface number from /dump select(4, GetBuildInfo()).
 
 
+New in 3.14.0
+Pro gold tools (Wow Forever). Open the Auction House and press Scan prices:
+Nock remembers the lowest buyout and a recent median per item (your realm and
+faction, old prices expire after 7 days), works without Auctionator and uses
+the fresher price if you have it. Tooltips, bag value and the Keep tag all use
+it. A movable farm meter (/nock gph) shows live gold per hour from coin, vendor
+value and auction value of loot, per zone, with a best-spots ranking and an
+end-of-session summary. The sell advisor tags bag items AH, Vendor or Keep, and
+a button at merchants sells only what is marked Vendor. /nock scan, /nock gph,
+/nock sell, /nock prices.
+
 New in 3.13.0
 Gold while you level, and rank badges. Every bar and pet tile shows the rank
 it casts (R6), and Nock keeps its slots on your highest rank (/nock ranks).

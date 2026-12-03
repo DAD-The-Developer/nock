@@ -1,20 +1,18 @@
-## Nock 3.13.0 (2026-11-27)
+## Nock 3.14.0 (2026-12-02)
 
-Make gold while you level, and see the rank of every spell on your bars.
+Pro gold tools for Wow Forever: Nock remembers Auction House prices, runs a live farm meter, and tells you what to post, vendor or keep.
 
 ### New
 
-- Rank badges. Every Nock bar tile and pet bar tile shows the rank it casts (R6) in its bottom-left corner, clear of the key, count and cooldown. Spells without ranks show nothing. /nock ranks on | off, or Options > Rank badges on bar tiles.
-- Always the highest rank. When you log in or learn a new rank, any Nock slot (yours or your pet's) still holding an older rank is upgraded in place, out of combat, and announced: Arcane Shot on bar slot 2 upgraded from Rank 1 to Rank 3. Slots that hold someone else's spell or an item are never touched.
-- Item values. Bag tooltips show the vendor price (each and for the stack) and, with Auctionator installed, the auction price. Items worth more than 1g, any green or better and every recipe say Keep — worth selling. Greys say Nock sells them at the next vendor. /nock gold threshold <gold> changes the 1g.
-- Valuable loot alert. A calm toast when you loot something over the keep value, a green or better, or a recipe or pattern, with what it is worth.
-- Skinning and coin camps on the maps. Groups of skinnable beasts and of mobs that drop coin near your level, from real spawn data. Hover a pin for the spawn count, levels, names and coin per kill.
-- Gold on the dashboard: earned this session, gold per hour, what your bags are worth (vendor, and auction with Auctionator) and a mount fund meter toward 100g for riding and your first mount.
-- Profession tips: a nudge toward Skinning plus Mining or Herbalism when a slot is free, a reminder when Journeyman, Expert or Artisan can be trained, and which leather, ore, herb and cloth stacks are worth holding.
-- Don't waste gold: the best arrows or bullets for your level at any vendor, and at the hunter trainer which new ranks can wait because they are not on your Nock bars. Advice only.
-- /nock gold shows it all. /nock gold value | drops | pins | dash | prof | fund on | off, /nock gold mount <gold> | auto, /nock gold reset. Each part also has a switch in Options > Tools.
+- Auction House price memory. Open the Auction House and press Scan prices (under its window), or turn on the optional auto-scan of your bag items and the items Nock tracks. Nock stores the lowest buyout and the median of your recent scans per item, with a timestamp, for your realm and faction. It works without Auctionator; with it, the fresher of the two prices is used. Prices over 7 days old are dropped. Scans are throttled and wait for Blizzard's own searches. /nock scan, /nock scan stop, /nock scan auto | all, /nock prices.
+- Every value now uses it. Bag tooltips, the bag value on the dashboard and the Keep — worth selling tag read the same price memory, and say how old the auction price is.
+- Farm meter. A compact movable panel (/nock gph, drag with /nock unlock) with live gold per hour from raw coin, plus the vendor value and the auction value (after the 5% cut) of what you loot as separate lines, and a total that counts each item once at its better price. Start, Pause, Resume, End and Reset. Time and gold are tracked per zone, or per subzone if you turn that on.
+- Best spots. Every finished session adds its zones to a history. /nock gph best ranks your zones by gold per hour. Zones with less than 5 minutes are left out so a quick pass doesn't win.
+- End-of-session summary: gold per hour, top loot, what to post on the Auction House and what to vendor, from what is still in your bags. A calm toast plus chat lines. /nock gph last shows it again.
+- Sell advisor. Bag tooltips and small AH, V and K tags on bag slots say Auction House, Vendor or Keep. The Auction House value after the 5% cut and an estimated deposit has to beat the vendor price by a margin (15%, at least 50c) with a price under 3 days old. Trade goods and green or better gear with no fresh price say Keep. /nock sell ah | vendor | keep | clear <item>, /nock sell margin <percent>.
+- Sell Vendor-marked button at merchants. One click sells the items marked Vendor and never anything else. Keep, quest items and soulbound gear above green are not sold unless you marked them yourself, and each slot is checked again right before it is sold. The grey junk seller is unchanged.
 
 ### Improved
 
-- The junk seller checks each slot again right before selling it, so if your bags shift mid-sale nothing but a grey is ever sold.
+- Forever's Auction House uses a different set of functions than older Classic. Nock reads the whole market in pages, one request at a time, and falls back to per-item searches if only the old functions exist.
 
