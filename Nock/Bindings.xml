@@ -56,4 +56,6 @@
   <Binding name="NOCK_MUTE_TOOLS">
     Nock_MuteTools()
   </Binding>
+  <Binding name="CLICK NockMountButton:LeftButton">
+  </Binding>
 </Bindings>

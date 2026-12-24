@@ -22,6 +22,13 @@ If the game says it is out of date, enable "Load out of date AddOns"
 once, then tell me the interface number from /dump select(4, GetBuildInfo()).
 
 
+New in 3.15.0
+Mount button. A square tile to the right of the quiver counter: click to
+mount your fastest mount, click again to dismount. It finds your mounts in the
+mount collection, spellbook and bags. /nock mount lists them, /nock mount
+<number or name> picks one, /nock mount auto is the fastest again. Drag it
+with /nock unlock. Key Bindings > AddOns > Nock > "Nock: Mount" (no key set).
+
 New in 3.14.0
 Pro gold tools (Wow Forever). Open the Auction House and press Scan prices:
 Nock remembers the lowest buyout and a recent median per item (your realm and

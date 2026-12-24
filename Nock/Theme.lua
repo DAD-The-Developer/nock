@@ -641,6 +641,7 @@ BINDING_NAME_NOCK_DASH = "Show or hide the dashboard (bags, ammo, quests)"
 BINDING_NAME_NOCK_UNLOCK = "Unlock or lock all Nock frames (move them)"
 BINDING_NAME_NOCK_TEST_ALERTS = "Show test alerts"
 BINDING_NAME_NOCK_MUTE_TOOLS = "Mute or unmute hunter tool alerts"
+_G["BINDING_NAME_CLICK NockMountButton:LeftButton"] = "Nock: Mount"
 
 function _G.Nock_ToggleNotes()
   local Nock = _G.Nock
