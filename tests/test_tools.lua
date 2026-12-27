@@ -64,7 +64,7 @@ fire("PLAYER_ENTERING_WORLD")
 RunTimers()
 
 -- Registry ----------------------------------------------------------------------
-check(#Core.order == 11, "eleven tools registered (" .. #Core.order .. ")")
+check(#Core.order == 12, "twelve tools registered (" .. #Core.order .. ")")
 local errs = 0
 -- 3.5.0 pins: hunter vendor categories -----------------------------------------------
 local PN = Nock.Pins
@@ -444,7 +444,7 @@ Nock.UI = { lib = { RefreshPage = RP, CONTENT_W = 848,
 assert(loadfile(NOCK_DIR .. "UI_Kit.lua"))("Nock")
 local page = Nock.UI.extraPages.kit(Obj("Page"))
 RP.kit(page)
-check(#page.sections == 11, "Tools tab: a section per tool (" .. #page.sections .. ")")
+check(#page.sections == 12, "Tools tab: a section per tool (" .. #page.sections .. ")")
 check(page.sections[1].head._text:find("Pet happiness", 1, true) and page.sections[1].body._text ~= "", "Tools tab section text")
 SlashCmdList.NOCK("tracker off"); RP.kit(page)
 local off = false

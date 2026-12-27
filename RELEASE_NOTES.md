@@ -1,9 +1,12 @@
-## Nock 3.15.0 (2026-12-23)
+## Nock 3.16.0 (2026-12-27)
 
-A mount button: one click mounts your fastest mount, another click dismounts.
+A food bar for the food and water in your bags, and the Wing Clip cue only when the target is in Wing Clip range.
 
 ### New
 
-- Mount button. A square tile in the pet bar style, to the right of the quiver counter at the bottom. Click it to mount, click it again to dismount. It finds your mounts in the mount collection (in WoW Forever a mount item teaches the mount, which then lives in the account-wide collection), your spellbook and your bags, and uses the fastest one (epic before normal). It shows the mount's icon, turns its edge emerald while you ride, greys out in combat, indoors or while swimming, and shows the mount cooldown. Hover it for the mount's name. With no mount it stays hidden. Drag it with /nock unlock, turn it off in Options > Hunter tools > Mount button.
-- /nock mount lists your mounts and the one in use. /nock mount <number or name> always uses that mount, /nock mount auto goes back to the fastest, /nock mount on | off shows or hides the button. Key Bindings > AddOns > Nock > "Nock: Mount" clicks the button; no key is set for it.
+- Food bar. A row of square tiles above the mount button with the food and water in your bags. Click a tile to eat or drink it, without opening your bags. Each tile shows how many you carry and updates when your bags change. Food comes first, then water (water tiles have a blue edge). Only food and drink your level can use is shown. It hides when you carry none. Drag it with /nock unlock, turn it off with /nock food off or in Options > Hunter tools > Food bar. /nock food lists what it shows.
+
+### Fixed
+
+- Wing Clip cue only in range. The Wing Clip button pulsed in the dead zone too, before the target was close enough to clip. Now the button lights up and pulses only while the target is inside Wing Clip's melee range, and the range check reads Wing Clip's own range first. /nock range debug prints the live readings in chat.
 

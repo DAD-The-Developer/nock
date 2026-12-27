@@ -22,6 +22,13 @@ If the game says it is out of date, enable "Load out of date AddOns"
 once, then tell me the interface number from /dump select(4, GetBuildInfo()).
 
 
+New in 3.16.0
+Food bar. Tiles above the mount button for the food and water in your bags:
+click one to eat or drink, with counts that follow your bags. Only what your
+level can use. /nock food on | off. Drag it with /nock unlock.
+Wing Clip. The button lights up and pulses only when the target is in Wing
+Clip range, not in the dead zone. /nock range debug shows the readings.
+
 New in 3.15.0
 Mount button. A square tile to the right of the quiver counter: click to
 mount your fastest mount, click again to dismount. It finds your mounts in the

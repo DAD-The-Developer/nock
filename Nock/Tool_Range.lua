@@ -38,12 +38,12 @@ local M = Core.Register({
     { key = "indicator", label = "Show the melee / dead zone / too far readout" },
     { key = "wingclip", label = "Prompt Wing Clip, then step back, in melee" },
     { key = "falloff", label = "Alert when Wing Clip falls off a target still in melee" },
-    { key = "glow", label = "Soft pulse on the Wing Clip button in melee or the dead zone (until the target is slowed)" },
+    { key = "glow", label = "Soft pulse on the Wing Clip button in melee range only (until the target is slowed)" },
     { key = "flash", label = "Flash the screen edge in the dead zone" },
     { key = "far", label = "Show TOO FAR in combat" },
     { key = "quietGroup", label = "In dungeons and raids: readout only, no flashes" },
   },
-  help = { "/nock range — dead zone / melee readout and Wing Clip helper on or off   /nock range test" },
+  help = { "/nock range — dead zone / melee readout and Wing Clip helper on or off   /nock range test   /nock range debug" },
 })
 
 local CLIP_DURATION = 10
@@ -122,6 +122,19 @@ end
 local clip = { t = nil, guid = nil, rank = 0 }
 local wingName = "Wing Clip"
 
+-- 3.16.0: Wing Clip's own range first, so the Wing Clip cue follows Wing Clip
+-- itself rather than another melee skill's reading.
+local function MeleeReading()
+  if Core.Knows(wingName) then
+    local v = InRange(wingName)
+    if v ~= nil then
+      return v, wingName
+    end
+  end
+  return FirstReading(MELEE_SPELLS), "melee skills"
+end
+
+
 local function AurasSecret()
   if C_Secrets and C_Secrets.ShouldAurasBeSecret then
     local ok, v = pcall(C_Secrets.ShouldAurasBeSecret)
@@ -196,14 +209,15 @@ function M.SlowRemaining(now)
 end
 
 -- Pure: Wing Clip button state from the zone and the target's slow.
--- lit: in melee. pulse: wanted (melee or dead zone, not slowed). timer: slow left.
+-- 3.16.0: lit and pulse only in Wing Clip's melee range, never in the dead zone
+-- or farther. pulse: in melee, not slowed. timer: slow left.
 function M.ClipButtonState(hostile, zone, slowLeft, knows, pulseOn)
   if not hostile then
     return { lit = false, pulse = false }
   end
   local slowed = slowLeft and slowLeft > 0
   local st = { lit = zone == "melee", pulse = false }
-  if knows and pulseOn ~= false and not slowed and (zone == "melee" or zone == "deadzone") then
+  if knows and pulseOn ~= false and not slowed and zone == "melee" then
     st.pulse = true
   end
   if slowed then
@@ -529,6 +543,50 @@ local function SetTimer(left)
 end
 M.SetTimer = SetTimer
 
+-- 3.16.0: "lit" — a steady warm edge on the Wing Clip button, only while the
+-- target is inside Wing Clip's melee range. The pulse rides on top of it.
+local lit = {}
+local function MakeLit(cap)
+  if cap.nockClipLit or not cap.CreateTexture then
+    return cap.nockClipLit
+  end
+  local edges = {}
+  local function edge(p1, p2, w, h)
+    local t = cap:CreateTexture(nil, "OVERLAY", nil, 6)
+    t:SetColorTexture(1, 0.82, 0.45, 0.95)
+    t:SetPoint(p1)
+    t:SetPoint(p2)
+    if w then t:SetWidth(w) end
+    if h then t:SetHeight(h) end
+    t:Hide()
+    edges[#edges + 1] = t
+  end
+  edge("TOPLEFT", "TOPRIGHT", nil, 2)
+  edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 2)
+  edge("TOPLEFT", "BOTTOMLEFT", 2, nil)
+  edge("TOPRIGHT", "BOTTOMRIGHT", 2, nil)
+  cap.nockClipLit = edges
+  return edges
+end
+
+local function SetLit(on)
+  if on then
+    for _, cap in ipairs(ClipCaps()) do
+      local edges = MakeLit(cap)
+      if edges and not lit[cap] then
+        for _, t in ipairs(edges) do t:Show() end
+        lit[cap] = true
+      end
+    end
+  else
+    for cap in pairs(lit) do
+      for _, t in ipairs(cap.nockClipLit or {}) do t:Hide() end
+      lit[cap] = nil
+    end
+  end
+end
+M.SetLit = SetLit
+
 -- Main tick -----------------------------------------------------------------------
 
 local lastZone, lastMeleeT, lastFlash = nil, nil, 0
@@ -546,13 +604,15 @@ function M.Update()
     if lastZone ~= "none" then
       Hide()
       SetGlow(false)
+      SetLit(false)
       SetTimer(nil)
       lastZone = "none"
+      M.lastDebug = nil
     end
     return
   end
   local now = Core.Now()
-  local melee = FirstReading(MELEE_SPELLS)
+  local melee, meleeFrom = MeleeReading()
   local ranged = FirstReading(RANGED_SPELLS)
   local close = (melee == nil) and Close() or nil
   if melee == true then
@@ -603,15 +663,34 @@ function M.Update()
       Core.Flash(0.95, 0.45, 0.15, 0.6)
     end
   end
-  -- 3.8.0: the Wing Clip button pulses softly while a clip is wanted (melee
-  -- or the dead zone, target not slowed); once slowed it shows the time left.
+  -- 3.16.0: the Wing Clip button pulses softly only while the target is in
+  -- Wing Clip's melee range and not slowed; once slowed it shows the time left.
   local slowLeft = M.SlowRemaining(now)
   local st = M.ClipButtonState(true, zone, slowLeft, knowsClip, Core.Get("range", "glow"))
   M.lastState = st
   SetGlow(st.pulse)
+  SetLit(st.lit)
   SetTimer(st.timer)
   lastZone = zone
+  M.lastDebug = { melee = melee, meleeFrom = meleeFrom, ranged = ranged, close = close, zone = zone, lit = st.lit, pulse = st.pulse }
 end
+
+-- /nock range debug: live readings, so a wrong cue can be checked in game.
+local debugOn = false
+local function DebugText()
+  local d = M.lastDebug
+  if not Core.HasHostileTarget() or not d then
+    return "Nock range: no hostile target"
+  end
+  local function t(v) return v == nil and "?" or tostring(v) end
+  return string.format("Wing Clip range: melee %s (%s)  shots %s  close %s  zone %s  lit %s  pulse %s",
+    t(d.melee), tostring(d.meleeFrom), t(d.ranged), t(d.close), t(d.zone), t(d.lit), t(d.pulse))
+end
+Core.Every("range", 0.5, function()
+  if debugOn and DEFAULT_CHAT_FRAME then
+    DEFAULT_CHAT_FRAME:AddMessage("|cff9fe0b0" .. DebugText() .. "|r")
+  end
+end)
 
 function M:Init()
   Make()
@@ -625,6 +704,7 @@ function M:Refresh()
   if not Core.Enabled("range") then
     Hide()
     SetGlow(false)
+    SetLit(false)
     SetTimer(nil)
   end
 end
@@ -635,6 +715,11 @@ Core.Every("range", 0.1, function()
 end)
 
 function M:Slash(rest)
+  if rest == "debug" then
+    debugOn = not debugOn
+    Core.Say(debugOn and "Range debug on: readings print twice a second. /nock range debug to stop." or "Range debug off.")
+    return
+  end
   if rest == "test" then
     Show("Wing Clip, then step back", "warn", "test", 6, ICONS.melee)
     if C_Timer and C_Timer.After then
