@@ -22,6 +22,10 @@ If the game says it is out of date, enable "Load out of date AddOns"
 once, then tell me the interface number from /dump select(4, GetBuildInfo()).
 
 
+New in 3.16.1
+Hunter's Mark (R, leveling profiles) now sends the pet first and then marks,
+so one press does both.
+
 New in 3.16.0
 Food bar. Tiles above the mount button for the food and water in your bags:
 click one to eat or drink, with counts that follow your bags. Only what your

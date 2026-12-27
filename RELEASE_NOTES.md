@@ -1,12 +1,8 @@
-## Nock 3.16.0 (2026-12-27)
+## Nock 3.16.1 (2026-12-27)
 
-A food bar for the food and water in your bags, and the Wing Clip cue only when the target is in Wing Clip range.
-
-### New
-
-- Food bar. A row of square tiles above the mount button with the food and water in your bags. Click a tile to eat or drink it, without opening your bags. Each tile shows how many you carry and updates when your bags change. Food comes first, then water (water tiles have a blue edge). Only food and drink your level can use is shown. It hides when you carry none. Drag it with /nock unlock, turn it off with /nock food off or in Options > Hunter tools > Food bar. /nock food lists what it shows.
+Hunter's Mark sends the pet on the first press.
 
 ### Fixed
 
-- Wing Clip cue only in range. The Wing Clip button pulsed in the dead zone too, before the target was close enough to clip. Now the button lights up and pulses only while the target is inside Wing Clip's melee range, and the range check reads Wing Clip's own range first. /nock range debug prints the live readings in chat.
+- Hunter's Mark sends the pet on the first press. On the leveling profiles, R is the Nock:Mark macro, which cast Hunter's Mark first and sent the pet second. The pet order after the mark did not go through on the first press, so the pet only attacked on the second press. The macro now sends the pet first and then casts Hunter's Mark, the same order Open Fire (1), Bestial Wrath and Intimidation already use. Nock updates the macro the next time you log in or /reload out of combat.
 

@@ -350,8 +350,8 @@ local MACROS = {
   },
   Mark = {
     name = "Nock:Mark", label = "Mark + pet", requires = "Hunter's Mark",
-    body = "#showtooltip Hunter's Mark\n/cast Hunter's Mark\n/petattack",
-    desc = "Hunter's Mark and sends the pet. Used in the leveling profiles only.",
+    body = "#showtooltip Hunter's Mark\n/petattack\n/cast Hunter's Mark",
+    desc = "Sends the pet, then Hunter's Mark. The pet order goes first so it is not lost behind the mark. Used in the leveling profiles only.",
   },
   Pet = {
     name = "Nock:Pet", label = "Call / Revive",
@@ -394,7 +394,7 @@ Nock.ProfileMacros = MACROS
 
 -- Extra macros shown in the manual for copy/paste only (not created or bound).
 local LIBRARY = {
-  { "Mark, pet and Auto Shot", "#showtooltip Hunter's Mark\n/cast Hunter's Mark\n/petattack\n/cast !Auto Shot" },
+  { "Mark, pet and Auto Shot", "#showtooltip Hunter's Mark\n/petattack\n/cast Hunter's Mark\n/cast !Auto Shot" },
   { "Aspects on one key", "#showtooltip\n/cast [mod:shift] !Aspect of the Monkey; [combat] !Aspect of the Hawk; !Aspect of the Cheetah" },
   { "Three stings on one key", "#showtooltip\n/cast [mod:shift] Viper Sting; [mod:ctrl] Scorpid Sting; Serpent Sting" },
   { "Sting on mouseover", "#showtooltip\n/cast [@mouseover,harm,nodead][] Serpent Sting" },

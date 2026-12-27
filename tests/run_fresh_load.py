@@ -14,8 +14,8 @@ TESTS = Path("/workspace/nock/tests")
 toc = (ROOT / "Nock.toc").read_text()
 if "## Interface: 16001" not in toc:
     sys.exit("TOC Interface is not 16001")
-if "## Version: 3.16.0" not in toc:
-    sys.exit("TOC Version is not 3.16.0")
+if "## Version: 3.16.1" not in toc:
+    sys.exit("TOC Version is not 3.16.1")
 
 lua_files = [
     line.strip()
@@ -84,8 +84,8 @@ def fail(msg):
 nock = g.Nock
 if not nock:
     fail("Nock global missing after load")
-if nock.Version != "3.16.0":
-    fail("Nock.Version is %r, expected 3.16.0" % (nock.Version,))
+if nock.Version != "3.16.1":
+    fail("Nock.Version is %r, expected 3.16.1" % (nock.Version,))
 
 theme = g.NockTheme
 if not theme:
@@ -117,7 +117,7 @@ if core is None:
     fail("Nock.Core (3.4 hunter tools) missing")
 nmods = lua.eval("#Nock.Core.order")
 if nmods != 17:
-    fail("expected 17 hunter tools (3.13.0 gold, 3.14.0 prices, sell, gph, 3.16.0 mount button, 3.16.0 food bar), got %r" % (nmods,))
+    fail("expected 17 hunter tools (3.13.0 gold, 3.14.0 prices, sell, gph, 3.16.1 mount button, 3.16.1 food bar), got %r" % (nmods,))
 errs = lua.eval("(function() local n = 0; for k, v in pairs(Nock.Core.errors or {}) do print('tool error', k, v); n = n + 1 end; return n end)()")
 if errs:
     fail("hunter tool errors on first login")
